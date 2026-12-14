@@ -1,15 +1,20 @@
 # Publishes the scoreboard (and the latest assembled floor) to GitHub Pages after every CI or Agents run.
 #   https://<owner>.github.io/<repo>/        -> agent factory scoreboard
 #   https://<owner>.github.io/<repo>/floor/  -> end-of-shift screen from the current main
+#   https://<owner>.github.io/<repo>/prototype/ -> the ui station's target design (Codex prototype)
 name: Scoreboard
 on:
   workflow_run:
     workflows: [CI, Agents]
     types: [completed]
+  issues:
+    types: [opened, closed, reopened, labeled]
   workflow_dispatch:
 
 permissions:
   contents: read
+  issues: read
+  pull-requests: read
   pages: write
   id-token: write
 
@@ -33,10 +38,20 @@ jobs:
       - name: Fetch scoreboard rows
         run: |
           if git fetch -q origin factory-data; then git worktree add -q --detach "$RUNNER_TEMP/fd" FETCH_HEAD; else mkdir -p "$RUNNER_TEMP/fd/rows"; fi
+      - name: Fetch feedback issues and open PRs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p out
+          gh api "repos/$GITHUB_REPOSITORY/issues?labels=feedback&state=open&per_page=100" > out/issues.json || echo '[]' > out/issues.json
+          gh api "repos/$GITHUB_REPOSITORY/pulls?state=open&per_page=100" > out/pulls.json || echo '[]' > out/pulls.json
       - name: Build site
         run: |
-          node factory/dashboard.mjs --rows "$RUNNER_TEMP/fd/rows" --out site --no-score
-          node factory/assemble.mjs --scenario night --seed 1 && mkdir -p site/floor && cp dist/index.html site/floor/index.html
+          node factory/assemble.mjs --scenario night --seed 1 || true
+          node factory/dashboard.mjs --rows "$RUNNER_TEMP/fd/rows" --out site --no-score \
+            --issues out/issues.json --pulls out/pulls.json --assembly dist/run.json
+          mkdir -p site/floor && cp dist/index.html site/floor/index.html
+          mkdir -p site/prototype && cp -r components/ui/prototype/. site/prototype/
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
         with:

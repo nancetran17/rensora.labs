@@ -3,13 +3,15 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Rensora agent factory · scoreboard</title>
+<title>Rensora agent factory · control room</title>
+<meta name="claude:search" content="A dark control-room dashboard for an AI agent factory that improves a hospital-floor software project. Shows an assembly line of four stations with scores, the agents working each one, gate decisions, an agent leaderboard and score trends. A feedback button opens a prefilled GitHub issue to steer the agents.">
 <style>
   :root {
     color-scheme: dark;
     --surface-0: #111111;
     --surface-1: #191919;
     --surface-2: #232323;
+    --surface-3: #2c2c2c;
     --border: #2e2e2e;
     --grid: #2a2a2a;
     --text-primary: #efefef;
@@ -21,55 +23,137 @@
     --good: #0aac23;
     --warning: #d28e05;
     --critical: #eb6263;
+    --link: #6aaef5;
   }
   * { box-sizing: border-box; }
   body { margin: 0; background: var(--surface-0); color: var(--text-primary); font: 14px/1.45 system-ui, -apple-system, Segoe UI, sans-serif; }
-  header { padding: 20px 28px 8px; display: flex; align-items: baseline; gap: 16px; flex-wrap: wrap; }
-  header h1 { font-size: 20px; margin: 0; font-weight: 600; }
+  a { color: var(--link); text-decoration: none; } a:hover { text-decoration: underline; }
+  button { font: inherit; color: inherit; background: var(--surface-3); border: 1px solid var(--border); border-radius: 6px; padding: 5px 10px; cursor: pointer; }
+  button:hover { border-color: var(--text-secondary); }
+  button.primary, a.btn.primary { background: #1f5fae; border-color: #2a6fc4; }
+  a.btn { color: var(--text-primary); border: 1px solid var(--border); border-radius: 6px; padding: 5px 10px; text-decoration: none; }
+  header { padding: 18px 28px 6px; display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+  header h1 { font-size: 19px; margin: 0; font-weight: 650; }
   header .meta { color: var(--text-secondary); font-size: 12px; }
-  main { padding: 8px 28px 40px; display: grid; gap: 20px; }
+  header .spacer { flex: 1; }
+  .banner { margin: 8px 28px 0; padding: 8px 12px; border-radius: 8px; background: #3a2c08; border: 1px solid #6b5212; font-size: 13px; }
+  main { padding: 10px 28px 48px; display: grid; gap: 18px; }
   section { background: var(--surface-1); border: 1px solid var(--border); border-radius: 10px; padding: 16px 18px; }
-  h2 { font-size: 14px; margin: 0 0 12px; font-weight: 600; color: var(--text-primary); }
-  .sub { color: var(--text-secondary); font-size: 12px; }
-  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
-  .tile { background: var(--surface-2); border-radius: 8px; padding: 14px; border-top: 3px solid var(--c); cursor: pointer; }
-  .tile[aria-pressed="true"] { outline: 1px solid var(--text-secondary); }
-  .tile .name { font-weight: 600; display: flex; justify-content: space-between; }
-  .tile .score { font-size: 34px; font-weight: 650; letter-spacing: -0.5px; margin: 4px 0 0; }
-  .tile .delta { font-size: 12px; }
+  h2 { font-size: 14px; margin: 0 0 12px; font-weight: 600; }
+  .sub { color: var(--text-secondary); font-size: 12px; font-weight: 400; }
+  .row { display: flex; gap: 8px; align-items: center; }
+
+  /* needs you */
+  .needs { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 10px; }
+  .need { background: var(--surface-2); border-radius: 8px; padding: 10px 12px; display: flex; gap: 10px; align-items: flex-start; }
+  .need .ico { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; flex: none; margin-top: 1px; }
+  .need .ico.pr { background: #3a2c08; color: var(--warning); }
+  .need .ico.fb { background: #10283f; color: var(--link); }
+  .need .ico.bad { background: #3b1717; color: var(--critical); }
+  .need .t { font-weight: 500; }
+  .allclear { color: var(--text-secondary); }
+
+  /* assembly line */
+  .line { position: relative; display: grid; grid-template-columns: 1fr 64px 1fr 64px 1fr 64px 0.8fr; align-items: center; }
+  .col { display: grid; gap: 16px; }
+  .station { background: var(--surface-2); border-radius: 10px; border-top: 3px solid var(--c); padding: 12px 14px; cursor: pointer; position: relative; }
+  .station[aria-pressed="true"] { outline: 1px solid var(--text-secondary); }
+  .station .top { display: flex; justify-content: space-between; align-items: baseline; }
+  .station .name { font-weight: 650; font-size: 15px; }
+  .station .score { font-size: 30px; font-weight: 650; letter-spacing: -0.5px; line-height: 1.1; }
+  .station .trend { display: flex; align-items: center; gap: 8px; font-size: 12px; }
   .up { color: var(--good); } .down { color: var(--critical); } .flat { color: var(--text-secondary); }
-  .tile .gap { margin-top: 8px; font-size: 12px; color: var(--text-secondary); }
-  .chart-wrap { position: relative; }
-  svg text { fill: var(--text-secondary); font-size: 11px; }
-  .tip { position: absolute; pointer-events: none; background: var(--surface-2); border: 1px solid var(--border); border-radius: 6px; padding: 8px 10px; font-size: 12px; display: none; min-width: 160px; }
-  .tip .row { display: flex; gap: 8px; align-items: center; justify-content: space-between; }
-  .sw { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; }
-  .legend { display: flex; gap: 16px; flex-wrap: wrap; margin-bottom: 8px; font-size: 12px; color: var(--text-secondary); }
+  .agents { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; }
+  .agent { display: flex; align-items: center; gap: 6px; font-size: 12px; background: var(--surface-3); border-radius: 6px; padding: 3px 8px; }
+  .agent b { font-weight: 600; min-width: 46px; }
+  .agent .when { margin-left: auto; color: var(--text-secondary); }
+  .station .foot { display: flex; gap: 6px; margin-top: 8px; align-items: center; font-size: 12px; color: var(--text-secondary); }
+  .station .foot button { font-size: 12px; padding: 3px 8px; }
+  .pill { display: inline-flex; align-items: center; gap: 4px; padding: 1px 8px; border-radius: 99px; font-size: 11px; background: var(--surface-3); }
+  .arrow { position: relative; height: 100%; }
+  .assembled { background: var(--surface-2); border-radius: 10px; padding: 12px 14px; border: 1px dashed var(--text-secondary); }
+  .assembled .big { font-size: 15px; font-weight: 650; }
+  svg.wires { position: absolute; inset: 0; pointer-events: none; overflow: visible; }
+  svg.wires path { fill: none; stroke: #4a4a4a; stroke-width: 2; }
+  svg.wires text { fill: var(--text-secondary); font-size: 11px; }
+  @media (max-width: 1100px) { .line { grid-template-columns: 1fr; } .arrow { display: none; } svg.wires { display: none; } }
+
+  /* decisions */
+  .dec { display: inline-flex; align-items: center; gap: 5px; padding: 1px 8px; border-radius: 99px; font-size: 11px; background: var(--surface-3); white-space: nowrap; }
+  .dec.auto-merge::before { content: "✓"; color: var(--good); font-weight: 700; }
+  .dec.needs-human::before { content: "●"; color: var(--warning); }
+  .dec.reject::before { content: "✕"; color: var(--critical); font-weight: 700; }
+  .feed { display: grid; gap: 0; }
+  .item { display: grid; grid-template-columns: 86px 1fr auto; gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--border); }
+  .item:last-child { border-bottom: 0; }
+  .item .when { color: var(--text-secondary); font-size: 12px; }
+  .item .note { color: var(--text-secondary); font-size: 12px; margin-top: 2px; }
+  .item .delta { font-variant-numeric: tabular-nums; text-align: right; }
+  .sw { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; vertical-align: -1px; }
+
+  .two { display: grid; grid-template-columns: 1.6fr 1fr; gap: 18px; }
+  @media (max-width: 1000px) { .two { grid-template-columns: 1fr; } }
   table { width: 100%; border-collapse: collapse; font-size: 13px; }
   th, td { text-align: left; padding: 7px 8px; border-bottom: 1px solid var(--border); }
   th { color: var(--text-secondary); font-weight: 500; font-size: 12px; }
   td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
-  .badge { display: inline-flex; align-items: center; gap: 4px; padding: 1px 8px; border-radius: 99px; font-size: 11px; background: var(--surface-2); }
-  .badge.auto-merge::before { content: "✓"; color: var(--good); }
-  .badge.needs-human::before { content: "●"; color: var(--warning); }
-  .badge.reject::before { content: "✕"; color: var(--critical); }
-  .bar { height: 6px; background: var(--surface-2); border-radius: 3px; overflow: hidden; min-width: 80px; }
-  .bar > i { display: block; height: 100%; background: var(--text-secondary); border-radius: 3px; }
-  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
-  @media (max-width: 900px) { .two { grid-template-columns: 1fr; } }
-  a { color: var(--series-1); }
-  .empty { color: var(--text-secondary); padding: 12px 0; }
+  .bar { height: 6px; background: var(--surface-3); border-radius: 3px; overflow: hidden; min-width: 80px; }
+  .bar > i { display: block; height: 100%; border-radius: 3px; }
+  .legend { display: flex; gap: 16px; flex-wrap: wrap; margin-bottom: 8px; font-size: 12px; color: var(--text-secondary); }
+  .chart-wrap { position: relative; }
+  svg text { fill: var(--text-secondary); font-size: 11px; }
+  .tip { position: absolute; pointer-events: none; background: var(--surface-2); border: 1px solid var(--border); border-radius: 6px; padding: 8px 10px; font-size: 12px; display: none; min-width: 160px; }
+  .tip .r { display: flex; justify-content: space-between; gap: 10px; }
+  .empty { color: var(--text-secondary); padding: 8px 0; }
+  .fblist { display: grid; gap: 6px; margin-top: 10px; }
+  .fb { background: var(--surface-2); border-radius: 6px; padding: 7px 10px; font-size: 13px; }
+
+  dialog { background: var(--surface-1); color: var(--text-primary); border: 1px solid var(--border); border-radius: 12px; padding: 18px; width: min(520px, 92vw); }
+  dialog::backdrop { background: rgba(0,0,0,.6); }
+  label { display: block; font-size: 12px; color: var(--text-secondary); margin: 10px 0 4px; }
+  select, textarea, input { width: 100%; font: inherit; color: inherit; background: var(--surface-2); border: 1px solid var(--border); border-radius: 6px; padding: 7px 9px; }
+  textarea { min-height: 110px; resize: vertical; }
 </style>
 </head>
 <body>
 <header>
-  <h1>Rensora agent factory</h1>
+  <h1>Rensora agent factory · control room</h1>
   <span class="meta" id="meta"></span>
+  <span class="spacer"></span>
+  <button class="primary" id="fb-any">Give feedback</button>
 </header>
+<div id="banner"></div>
 <main>
-  <section aria-labelledby="h-stations">
-    <h2 id="h-stations">Stations <span class="sub">· current score out of 100, click one for its metrics</span></h2>
-    <div class="tiles" id="tiles"></div>
+  <section aria-labelledby="h-needs">
+    <h2 id="h-needs">Needs you</h2>
+    <div class="needs" id="needs"></div>
+  </section>
+
+  <section aria-labelledby="h-line">
+    <h2 id="h-line">Assembly line <span class="sub">· each station's score out of 100, the agents working it, and what flows between them. Click a station for details.</span></h2>
+    <div class="line" id="line"></div>
+  </section>
+
+  <div class="two">
+    <section aria-labelledby="h-feed">
+      <h2 id="h-feed">Gate decisions <span class="sub">· latest 12 agent attempts</span></h2>
+      <div class="feed" id="feed"></div>
+    </section>
+    <section aria-labelledby="h-agents">
+      <h2 id="h-agents">Agent leaderboard</h2>
+      <div id="leaderboard"></div>
+    </section>
+  </div>
+
+  <section aria-labelledby="h-station">
+    <h2 id="h-station">Station · <span id="station-name"></span></h2>
+    <div class="two">
+      <div id="metrics"></div>
+      <div>
+        <div class="row" style="justify-content:space-between"><b>Open feedback</b><button id="fb-station">Give feedback on this station</button></div>
+        <div class="fblist" id="station-fb"></div>
+      </div>
+    </div>
   </section>
 
   <section aria-labelledby="h-trend">
@@ -77,78 +161,189 @@
     <div class="legend" id="legend"></div>
     <div class="chart-wrap" id="chart"></div>
   </section>
-
-  <div class="two">
-    <section aria-labelledby="h-agents">
-      <h2 id="h-agents">Agent leaderboard</h2>
-      <div id="leaderboard"></div>
-    </section>
-    <section aria-labelledby="h-metrics">
-      <h2 id="h-metrics">Metrics · <span id="metrics-name"></span></h2>
-      <div id="metrics"></div>
-    </section>
-  </div>
-
-  <section aria-labelledby="h-activity">
-    <h2 id="h-activity">Recent agent attempts</h2>
-    <div id="activity"></div>
-  </section>
 </main>
+
+<dialog id="fb-dialog">
+  <form method="dialog" id="fb-form">
+    <h2 style="margin-top:0">Steer the agents</h2>
+    <div class="sub">Opens a prefilled GitHub issue. Agents on that station read every open feedback issue at the start of each run and comment back when they act on it.</div>
+    <label for="fb-st">Station</label>
+    <select id="fb-st"></select>
+    <label for="fb-kind">Kind</label>
+    <select id="fb-kind"><option>Idea</option><option>Bug</option><option>Priority</option><option>Raise the bar</option></select>
+    <label for="fb-title">Title</label>
+    <input id="fb-title" placeholder="e.g. Stop paging twice for the same patient">
+    <label for="fb-what">What should change?</label>
+    <textarea id="fb-what" placeholder="Plain words are fine."></textarea>
+    <div class="row" style="justify-content:flex-end;margin-top:14px">
+      <button value="cancel">Cancel</button>
+      <a class="btn primary" id="fb-go" href="#" target="_blank" rel="noopener">Open issue on GitHub</a>
+    </div>
+  </form>
+</dialog>
+
 <script>
-const DATA = /*__FACTORY_DATA__*/null || { components: [], history: [] };
+const DATA = /*__FACTORY_DATA__*/null || { components: [], history: [], feedback: [], openPRs: [] };
 const COLORS = ['var(--series-1)', 'var(--series-2)', 'var(--series-3)', 'var(--series-4)'];
-const comps = DATA.components;
+const comps = DATA.components || [];
 const colorOf = Object.fromEntries(comps.map((c, i) => [c.id, COLORS[i % COLORS.length]]));
-const mains = DATA.history.filter((r) => r.kind === 'main' || r.kind === 'local');
-const attempts = DATA.history.filter((r) => r.kind === 'attempt');
+const mains = (DATA.history || []).filter((r) => r.kind === 'main' || r.kind === 'local');
+const attempts = (DATA.history || []).filter((r) => r.kind === 'attempt');
+const feedback = DATA.feedback || [];
+const openPRs = DATA.openPRs || [];
 const latest = mains[mains.length - 1];
+const repoUrl = `https://github.com/${DATA.repo}`;
+const now = DATA.generatedAt ? Date.parse(DATA.generatedAt) : Date.now();
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const fmtTime = (ts) => new Date(ts).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
-const signed = (d) => (d > 0 ? '+' : d < 0 ? '−' : '±') + Math.abs(d).toFixed(1);
-
-document.getElementById('meta').textContent = `${DATA.repo || ''} · updated ${DATA.generatedAt ? fmtTime(DATA.generatedAt) : 'never'} · ${mains.length} builds, ${attempts.length} agent attempts`;
-
+const ago = (ts) => { const m = Math.round((now - Date.parse(ts)) / 60000); return m < 60 ? `${m}m ago` : m < 1440 ? `${Math.round(m / 60)}h ago` : `${Math.round(m / 1440)}d ago`; };
+const signed = (d) => (d > 0 ? '+' : d < 0 ? '−' : '±') + Math.abs(d ?? 0).toFixed(1);
+const link = (url, text) => (url ? `<a href="${esc(url)}" target="_blank" rel="noopener">${text}</a>` : text);
 let selected = comps[0]?.id;
 
-function tiles() {
-  const weekAgo = Date.now() - 7 * 864e5;
-  const old = mains.find((r) => new Date(r.ts) >= weekAgo) || mains[0];
-  document.getElementById('tiles').innerHTML = comps.map((c) => {
-    const s = latest?.scores[c.id];
-    if (!s) return `<div class="tile" style="--c:${colorOf[c.id]}"><div class="name">${c.id}</div><div class="empty">No score yet</div></div>`;
-    const d = old?.scores[c.id] ? s.score - old.scores[c.id].score : 0;
-    const gap = Object.entries(s.metrics).filter(([, m]) => m.normalized < 1).sort((a, b) => a[1].normalized - b[1].normalized)[0];
-    const lastWin = [...attempts].reverse().find((r) => r.component === c.id && r.decision === 'auto-merge');
-    return `<div class="tile" role="button" tabindex="0" aria-pressed="${c.id === selected}" data-id="${c.id}" style="--c:${colorOf[c.id]}">
-      <div class="name"><span>${esc(c.id)}</span><span class="sub">DRI ${esc(c.dri)}</span></div>
-      <div class="score">${s.guardFailed ? '<span class="down">✕ 0</span>' : s.score.toFixed(1)}</div>
-      <div class="delta ${d > 0.05 ? 'up' : d < -0.05 ? 'down' : 'flat'}">${d > 0.05 ? '▲' : d < -0.05 ? '▼' : '■'} ${signed(d)} in 7 days</div>
-      <div class="gap">${gap ? `Biggest gap: <b>${esc(gap[0])}</b> ${gap[1].value} vs target ${gap[1].target}` : 'Every metric at target. Time to raise the bar.'}</div>
-      <div class="gap">${lastWin ? `Last win: ${esc(lastWin.agent)} ${signed(lastWin.delta ?? 0)} · ${fmtTime(lastWin.ts)}` : 'No agent wins yet'}</div>
-    </div>`;
-  }).join('');
-  document.querySelectorAll('.tile[data-id]').forEach((el) => {
-    const pick = () => { selected = el.dataset.id; tiles(); metrics(); };
-    el.onclick = pick;
-    el.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(); } };
-  });
+document.getElementById('meta').textContent = `${DATA.repo || ''} · updated ${DATA.generatedAt ? fmtTime(DATA.generatedAt) : 'never'}`;
+if (DATA.sample) document.getElementById('banner').innerHTML = '<div class="banner"><b>Sample data.</b> This preview is filled with made-up agent runs so you can see how the control room reads. It switches to real data once the Agents workflow starts running.</div>';
+
+// ---------- needs you
+function needs() {
+  const items = [];
+  for (const p of openPRs) items.push(`<div class="need"><span class="ico pr" aria-hidden="true">●</span><div><div class="t">${link(p.url, `PR #${p.number}`)} waiting for your review</div><div class="sub">${esc(p.title)} · ${ago(p.createdAt)}</div></div></div>`);
+  for (const c of comps) {
+    const s = latest?.scores?.[c.id];
+    if (s?.guardFailed) items.push(`<div class="need"><span class="ico bad" aria-hidden="true">✕</span><div><div class="t">${esc(c.id)} broke a guard on main</div><div class="sub">Contract or determinism failed. Score shows 0 until fixed.</div></div></div>`);
+  }
+  for (const f of feedback.filter((x) => x.kind === 'Raise the bar')) items.push(`<div class="need"><span class="ico fb" aria-hidden="true">↑</span><div><div class="t">${link(f.url, `#${f.number}`)} raise the bar on ${esc(f.station)}</div><div class="sub">Agents can't change scorecards. This one is yours (or the DRI's).</div></div></div>`);
+  const openFb = feedback.filter((x) => x.kind !== 'Raise the bar');
+  if (openFb.length) items.push(`<div class="need"><span class="ico fb" aria-hidden="true">✎</span><div><div class="t">${openFb.length} feedback item${openFb.length > 1 ? 's' : ''} steering agents</div><div class="sub">${openFb.map((f) => `${esc(f.station)}: ${esc(f.title.replace(/^\[feedback\]\s*/i, ''))}`).join(' · ')}</div></div></div>`);
+  document.getElementById('needs').innerHTML = items.length ? items.join('') : '<div class="allclear">✓ Nothing waiting on you. Agents are working inside their lanes.</div>';
 }
 
+// ---------- assembly line
+function spark(id, w = 92, h = 26) {
+  const pts = mains.slice(-20).map((r) => r.scores?.[id]?.score).filter((v) => v !== undefined);
+  if (pts.length < 2) return '';
+  const lo = Math.min(...pts), hi = Math.max(...pts), span = hi - lo || 1;
+  const d = pts.map((v, i) => `${(i / (pts.length - 1)) * w},${h - 2 - ((v - lo) / span) * (h - 4)}`).join(' ');
+  return `<svg width="${w}" height="${h}" aria-hidden="true"><polyline fill="none" stroke="${colorOf[id]}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" points="${d}"/></svg>`;
+}
+function stationCard(c) {
+  const s = latest?.scores?.[c.id];
+  const weekAgo = now - 7 * 864e5;
+  const old = mains.find((r) => Date.parse(r.ts) >= weekAgo) || mains[0];
+  const d = s && old?.scores?.[c.id] ? s.score - old.scores[c.id].score : 0;
+  const agentRows = (c.agents || []).map((a) => {
+    const mine = attempts.filter((r) => r.agent === a && r.component === c.id);
+    const last = mine[mine.length - 1];
+    const wins = mine.filter((r) => r.decision === 'auto-merge').length;
+    return `<div class="agent"><b>${esc(a)}</b>${last ? `<span class="dec ${esc(last.decision)}" title="last attempt">${last.decision === 'auto-merge' ? signed(last.delta) : last.decision === 'reject' ? 'rejected' : 'needs you'}</span><span class="sub" title="merged / tries">${wins}/${mine.length}</span><span class="when">${ago(last.ts)}</span>` : '<span class="sub">no runs yet</span>'}</div>`;
+  }).join('');
+  const fbCount = feedback.filter((f) => f.station === c.id).length;
+  return `<div class="station" role="button" tabindex="0" aria-pressed="${c.id === selected}" data-id="${c.id}" style="--c:${colorOf[c.id]}">
+    <div class="top"><span class="name">${esc(c.id)}</span><span class="sub">DRI ${esc(c.dri)}</span></div>
+    <div class="row" style="justify-content:space-between">
+      <div class="score">${!s ? '–' : s.guardFailed ? '<span class="down">✕ 0</span>' : s.score.toFixed(1)}</div>${spark(c.id)}
+    </div>
+    <div class="trend ${d > 0.05 ? 'up' : d < -0.05 ? 'down' : 'flat'}">${d > 0.05 ? '▲' : d < -0.05 ? '▼' : '■'} ${signed(d)} this week</div>
+    <div class="agents">${agentRows}</div>
+    <div class="foot"><span class="pill">✎ ${fbCount} feedback</span><span class="spacer" style="flex:1"></span><button data-fb="${c.id}">Feedback</button></div>
+  </div>`;
+}
+function line() {
+  const byId = Object.fromEntries(comps.map((c) => [c.id, c]));
+  const card = (id) => (byId[id] ? stationCard(byId[id]) : '');
+  const asm = DATA.assembly;
+  const asmOk = asm && !(asm.problems || []).length;
+  const floorUrl = DATA.sample ? null : './floor/';
+  document.getElementById('line').innerHTML = `
+    <div class="col" id="c-sim">${card('simulation')}</div><div class="arrow"></div>
+    <div class="col" id="c-mid">${card('twin')}${card('agents')}</div><div class="arrow"></div>
+    <div class="col" id="c-ui">${card('ui')}</div><div class="arrow"></div>
+    <div class="col" id="c-asm"><div class="assembled">
+      <div class="sub">Assembled floor</div>
+      <div class="big">${asm ? (asmOk ? '<span class="up">✓</span> All stations snap together' : `<span class="down">✕</span> ${asm.problems.length} handoff problems`) : 'Not built yet'}</div>
+      ${asm ? `<div class="sub" style="margin-top:6px">${esc(asm.scenario)} shift · ${asm.events} events → ${asm.tasks} tasks (${asm.stat} stat)</div>` : ''}
+      <div style="margin-top:8px">${floorUrl ? link(floorUrl, 'Open the screen →') : '<span class="sub">Screen link appears on the live page</span>'}</div>
+    </div></div>
+    <svg class="wires" id="wires"></svg>`;
+  document.querySelectorAll('.station').forEach((el) => {
+    const pick = () => { selected = el.dataset.id; render(); };
+    el.addEventListener('click', (e) => { if (e.target.dataset.fb) { openFeedback(e.target.dataset.fb); return; } pick(); });
+    el.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(); } });
+  });
+  requestAnimationFrame(wires);
+}
+function wires() {
+  const svg = document.getElementById('wires');
+  if (!svg) return;
+  const box = document.getElementById('line').getBoundingClientRect();
+  const r = (sel) => { const el = document.querySelector(sel); if (!el) return null; const b = el.getBoundingClientRect(); return { l: b.left - box.left, r: b.right - box.left, y: b.top - box.top + b.height / 2 }; };
+  const sim = r('.station[data-id="simulation"]'), tw = r('.station[data-id="twin"]'), ag = r('.station[data-id="agents"]'), ui = r('.station[data-id="ui"]'), asm = r('.assembled');
+  const wire = (a, b, label, up) => {
+    if (!a || !b) return '';
+    const mx = (a.r + b.l) / 2;
+    return `<path d="M${a.r},${a.y} C${mx},${a.y} ${mx},${b.y} ${b.l - 6},${b.y}"/><path d="M${b.l - 11},${b.y - 5} L${b.l - 4},${b.y} L${b.l - 11},${b.y + 5}"/>` +
+      `<text x="${mx}" y="${(a.y + b.y) / 2 + (up ? -8 : 14)}" text-anchor="middle">${label}</text>`;
+  };
+  svg.innerHTML = wire(sim, tw, 'events', true) + wire(sim, ag, 'events', false) + wire(tw, ui, 'floor state', true) + wire(ag, ui, 'tasks', false) + wire(ui, asm, 'screen', true);
+}
+
+// ---------- gate feed + leaderboard
+function feed() {
+  const rows = [...attempts].reverse().slice(0, 12);
+  document.getElementById('feed').innerHTML = rows.length ? rows.map((r) => `
+    <div class="item">
+      <div class="when">${fmtTime(r.ts)}</div>
+      <div><span class="dec ${esc(r.decision)}">${esc(r.decision)}</span> <b>${esc(r.agent)}</b> on <i class="sw" style="background:${colorOf[r.component] || 'var(--text-secondary)'}"></i>${esc(r.component)}
+        ${r.pr ? ` · ${link(r.url, `PR #${r.pr}`)}` : r.url ? ` · ${link(r.url, 'run log')}` : ''}
+        ${r.note ? `<div class="note">${esc(r.note)}</div>` : ''}</div>
+      <div class="delta ${r.delta > 0 ? 'up' : r.delta < 0 ? 'down' : 'flat'}">${r.delta === null || r.delta === undefined ? '' : signed(r.delta)}</div>
+    </div>`).join('') : '<div class="empty">No agent runs yet. Start one from GitHub: Actions → Agents → Run workflow.</div>';
+}
+function leaderboard() {
+  const by = {};
+  for (const r of attempts) {
+    const a = (by[r.agent || 'unknown'] ||= { tries: 0, merged: 0, human: 0, rejected: 0, points: 0 });
+    a.tries++;
+    if (r.decision === 'auto-merge') { a.merged++; a.points += r.delta || 0; } else if (r.decision === 'needs-human') a.human++; else a.rejected++;
+  }
+  const rows = Object.entries(by).sort((a, b) => b[1].points - a[1].points);
+  document.getElementById('leaderboard').innerHTML = rows.length ? `<table>
+    <thead><tr><th>Agent</th><th class="num">Tries</th><th class="num">Merged</th><th class="num">Needs you</th><th class="num">Win rate</th><th class="num">Points</th></tr></thead>
+    <tbody>${rows.map(([n, a]) => `<tr><td><b>${esc(n)}</b></td><td class="num">${a.tries}</td><td class="num">${a.merged}</td><td class="num">${a.human}</td><td class="num">${Math.round((100 * a.merged) / a.tries)}%</td><td class="num">${signed(a.points)}</td></tr>`).join('')}</tbody></table>
+    <div class="sub" style="margin-top:8px">Points = score gained on main from that agent's merged changes.</div>`
+    : '<div class="empty">Appears after the first agent run.</div>';
+}
+
+// ---------- station detail
+function station() {
+  document.getElementById('station-name').textContent = selected || '';
+  const c = comps.find((x) => x.id === selected);
+  const s = latest?.scores?.[selected];
+  document.getElementById('metrics').innerHTML = `<div class="sub" style="margin-bottom:8px">${esc(c?.goal || '')}</div>` + (s ? `<table><thead><tr><th>Metric</th><th class="num">Value</th><th class="num">Target</th><th>Progress</th></tr></thead><tbody>
+    ${Object.entries(s.metrics).map(([k, m]) => `<tr><td>${esc(k)}${m.direction === 'lower' ? ' <span class="sub">↓ lower is better</span>' : ''}</td><td class="num">${m.value}</td><td class="num">${m.target}</td>
+    <td><div class="bar" title="${Math.round(m.normalized * 100)}% of target"><i style="width:${Math.round(m.normalized * 100)}%;background:${colorOf[selected]}"></i></div></td></tr>`).join('')}
+    </tbody></table>` : '<div class="empty">No score yet.</div>');
+  const fb = feedback.filter((f) => f.station === selected);
+  document.getElementById('station-fb').innerHTML = fb.length ? fb.map((f) => `<div class="fb">${link(f.url, `#${f.number}`)} ${esc(f.title.replace(/^\[feedback\]\s*/i, ''))} <span class="pill">${esc(f.kind)}</span> <span class="sub">${ago(f.createdAt)}${f.comments ? ` · ${f.comments} comments` : ''}</span></div>`).join('')
+    : '<div class="empty">None. Agents are picking the weakest metric on their own.</div>';
+}
+
+// ---------- trend chart
 function chart() {
   const host = document.getElementById('chart');
   document.getElementById('legend').innerHTML = comps.map((c) => `<span><i class="sw" style="background:${colorOf[c.id]}"></i>${esc(c.id)}</span>`).join('');
   if (mains.length < 2) { host.innerHTML = '<div class="empty">The trend appears after two builds of main.</div>'; return; }
-  const W = Math.max(480, host.clientWidth || 900), H = 260, m = { l: 36, r: 90, t: 10, b: 26 };
-  const xs = mains.map((r) => new Date(r.ts).getTime());
+  const W = Math.max(480, host.clientWidth || 900), H = 240, m = { l: 36, r: 90, t: 10, b: 26 };
+  const xs = mains.map((r) => Date.parse(r.ts));
   const x0 = Math.min(...xs), x1 = Math.max(...xs);
   const X = (t) => m.l + ((t - x0) / (x1 - x0 || 1)) * (W - m.l - m.r);
   const Y = (v) => m.t + (1 - v / 100) * (H - m.t - m.b);
   let svg = `<svg width="${W}" height="${H}" role="img" aria-label="Station scores over time">`;
-  for (const v of [0, 25, 50, 75, 100]) svg += `<line x1="${m.l}" x2="${W - m.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--grid)" stroke-width="1"/><text x="${m.l - 6}" y="${Y(v) + 4}" text-anchor="end">${v}</text>`;
+  for (const v of [0, 25, 50, 75, 100]) svg += `<line x1="${m.l}" x2="${W - m.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--grid)"/><text x="${m.l - 6}" y="${Y(v) + 4}" text-anchor="end">${v}</text>`;
   svg += `<text x="${m.l}" y="${H - 6}">${fmtTime(x0)}</text><text x="${W - m.r}" y="${H - 6}" text-anchor="end">${fmtTime(x1)}</text>`;
   const ends = [];
   for (const c of comps) {
-    const pts = mains.map((r, i) => r.scores[c.id] ? [X(xs[i]), Y(r.scores[c.id].score)] : null).filter(Boolean);
+    const pts = mains.map((r, i) => (r.scores?.[c.id] ? [X(xs[i]), Y(r.scores[c.id].score)] : null)).filter(Boolean);
     if (!pts.length) continue;
     svg += `<polyline fill="none" stroke="${colorOf[c.id]}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" points="${pts.map((p) => p.join(',')).join(' ')}"/>`;
     ends.push({ id: c.id, y: pts[pts.length - 1][1] });
@@ -156,63 +351,49 @@ function chart() {
   ends.sort((a, b) => a.y - b.y);
   for (let i = 1; i < ends.length; i++) if (ends[i].y - ends[i - 1].y < 13) ends[i].y = ends[i - 1].y + 13;
   for (const e of ends) svg += `<text x="${W - m.r + 8}" y="${e.y + 4}" style="fill:var(--text-primary)">${esc(e.id)}</text>`;
-  svg += `<line id="xh" y1="${m.t}" y2="${H - m.b}" stroke="var(--text-secondary)" stroke-width="1" visibility="hidden"/>`;
-  svg += `<rect x="${m.l}" y="${m.t}" width="${W - m.l - m.r}" height="${H - m.t - m.b}" fill="transparent" id="hit"/></svg><div class="tip" id="tip"></div>`;
+  svg += `<line id="xh" y1="${m.t}" y2="${H - m.b}" stroke="var(--text-secondary)" visibility="hidden"/><rect x="${m.l}" y="${m.t}" width="${W - m.l - m.r}" height="${H - m.t - m.b}" fill="transparent" id="hit"/></svg><div class="tip" id="tip"></div>`;
   host.innerHTML = svg;
   const hit = host.querySelector('#hit'), xh = host.querySelector('#xh'), tip = host.querySelector('#tip');
   hit.addEventListener('mousemove', (ev) => {
-    const px = ev.offsetX;
     let best = 0;
-    xs.forEach((t, i) => { if (Math.abs(X(t) - px) < Math.abs(X(xs[best]) - px)) best = i; });
-    const r = mains[best];
-    xh.setAttribute('x1', X(xs[best])); xh.setAttribute('x2', X(xs[best])); xh.setAttribute('visibility', 'visible');
-    tip.innerHTML = `<div class="sub">${fmtTime(r.ts)}${r.sha ? ' · ' + esc(r.sha.slice(0, 7)) : ''}</div>` + comps.map((c) => r.scores[c.id] ? `<div class="row"><span><i class="sw" style="background:${colorOf[c.id]}"></i>${esc(c.id)}</span><b>${r.scores[c.id].score.toFixed(1)}</b></div>` : '').join('');
-    tip.style.display = 'block';
-    const left = X(xs[best]) + 12;
-    tip.style.left = (left + 180 > W ? X(xs[best]) - 190 : left) + 'px';
-    tip.style.top = '10px';
+    xs.forEach((t, i) => { if (Math.abs(X(t) - ev.offsetX) < Math.abs(X(xs[best]) - ev.offsetX)) best = i; });
+    const r = mains[best], x = X(xs[best]);
+    xh.setAttribute('x1', x); xh.setAttribute('x2', x); xh.setAttribute('visibility', 'visible');
+    tip.innerHTML = `<div class="sub">${fmtTime(r.ts)}${r.sha ? ' · ' + esc(r.sha.slice(0, 7)) : ''}</div>` + comps.map((c) => (r.scores?.[c.id] ? `<div class="r"><span><i class="sw" style="background:${colorOf[c.id]}"></i>${esc(c.id)}</span><b>${r.scores[c.id].score.toFixed(1)}</b></div>` : '')).join('');
+    tip.style.display = 'block'; tip.style.left = (x + 200 > W ? x - 190 : x + 12) + 'px'; tip.style.top = '10px';
   });
   hit.addEventListener('mouseleave', () => { tip.style.display = 'none'; xh.setAttribute('visibility', 'hidden'); });
 }
 
-function leaderboard() {
-  const by = {};
-  for (const r of attempts) {
-    const a = (by[r.agent || 'unknown'] ||= { tries: 0, merged: 0, human: 0, rejected: 0, points: 0, stations: new Set() });
-    a.tries++;
-    if (r.component) a.stations.add(r.component);
-    if (r.decision === 'auto-merge') { a.merged++; a.points += r.delta || 0; }
-    else if (r.decision === 'needs-human') a.human++;
-    else a.rejected++;
-  }
-  const rows = Object.entries(by).sort((a, b) => b[1].points - a[1].points);
-  document.getElementById('leaderboard').innerHTML = rows.length ? `<table>
-    <thead><tr><th>Agent</th><th class="num">Attempts</th><th class="num">Merged</th><th class="num">Needs you</th><th class="num">Win rate</th><th class="num">Points gained</th></tr></thead>
-    <tbody>${rows.map(([n, a]) => `<tr><td><b>${esc(n)}</b> <span class="sub">${[...a.stations].map(esc).join(', ')}</span></td><td class="num">${a.tries}</td><td class="num">${a.merged}</td><td class="num">${a.human}</td><td class="num">${Math.round((100 * a.merged) / a.tries)}%</td><td class="num">${signed(a.points)}</td></tr>`).join('')}</tbody></table>`
-    : '<div class="empty">No agent runs yet. Trigger one from the Actions tab (Agent: Claude or Agent: Codex).</div>';
+// ---------- feedback dialog -> prefilled GitHub issue (form fields prefill by id)
+const dlg = document.getElementById('fb-dialog');
+document.getElementById('fb-st').innerHTML = comps.map((c) => `<option>${esc(c.id)}</option>`).join('');
+function openFeedback(id) {
+  document.getElementById('fb-st').value = id || selected;
+  fbUrl();
+  if (dlg.showModal) dlg.showModal();
 }
-
-function metrics() {
-  document.getElementById('metrics-name').textContent = selected || '';
-  const s = latest?.scores[selected];
-  if (!s) { document.getElementById('metrics').innerHTML = '<div class="empty">No data</div>'; return; }
-  document.getElementById('metrics').innerHTML = `<table><thead><tr><th>Metric</th><th class="num">Value</th><th class="num">Target</th><th>Progress</th></tr></thead><tbody>
-    ${Object.entries(s.metrics).map(([k, m]) => `<tr><td>${esc(k)} <span class="sub">${m.direction === 'lower' ? '↓ lower is better' : ''}</span></td><td class="num">${m.value}</td><td class="num">${m.target}</td>
-    <td><div class="bar" title="${Math.round(m.normalized * 100)}% of target"><i style="width:${Math.round(m.normalized * 100)}%;background:${colorOf[selected]}"></i></div></td></tr>`).join('')}
-  </tbody></table>`;
+document.getElementById('fb-any').onclick = () => openFeedback(selected);
+document.getElementById('fb-station').onclick = () => openFeedback(selected);
+function fbUrl() {
+  const st = document.getElementById('fb-st').value;
+  const q = new URLSearchParams({
+    template: 'feedback.yml',
+    title: '[feedback] ' + (document.getElementById('fb-title').value || `${st} station`),
+    labels: `feedback,station:${st}`,
+    station: st,
+    kind: document.getElementById('fb-kind').value,
+    what: document.getElementById('fb-what').value,
+  });
+  document.getElementById('fb-go').href = `${repoUrl}/issues/new?${q}`;
 }
+document.getElementById('fb-form').addEventListener('input', fbUrl);
+document.getElementById('fb-form').addEventListener('change', fbUrl);
+document.getElementById('fb-go').addEventListener('click', () => setTimeout(() => dlg.close(), 0));
 
-function activity() {
-  const rows = [...attempts].reverse().slice(0, 30);
-  document.getElementById('activity').innerHTML = rows.length ? `<table><thead><tr><th>When</th><th>Agent</th><th>Station</th><th>Gate</th><th class="num">Change</th><th>PR</th></tr></thead><tbody>
-    ${rows.map((r) => `<tr><td>${fmtTime(r.ts)}</td><td>${esc(r.agent)}</td><td><i class="sw" style="background:${colorOf[r.component] || 'var(--text-secondary)'}"></i>${esc(r.component)}</td>
-    <td><span class="badge ${esc(r.decision)}">${esc(r.decision)}</span></td><td class="num">${r.delta === null ? '' : signed(r.delta)}</td>
-    <td>${r.url ? `<a href="${esc(r.url)}">${r.pr ? '#' + r.pr : 'run'}</a>` : ''}</td></tr>`).join('')}
-  </tbody></table>` : '<div class="empty">Nothing yet.</div>';
-}
-
-tiles(); chart(); leaderboard(); metrics(); activity();
-window.addEventListener('resize', chart);
+function render() { needs(); line(); feed(); leaderboard(); station(); chart(); }
+render();
+window.addEventListener('resize', () => { wires(); chart(); });
 </script>
 </body>
 </html>
