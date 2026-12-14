@@ -1,10 +1,14 @@
-# Rensora Labs · Mission Control
+# Rensora Labs · Mission Control (target design)
+
+This is the ui station's north star: a clickable prototype built with Codex. The ui station's
+`src/` should grow toward this look and these interactions, fed by live data from the simulation,
+twin, and agents stations. Humans own this folder (agents read it, they don't edit it).
 
 Interactive prototype of a hospital floor with synthetic data. All actions are local to the browser. Reload to reset the demo.
 
 ## Run locally
 
-From the repository root run `python3 -m http.server 3000` and open http://localhost:3000. No build or API keys are required.
+From this folder (`components/ui/prototype/`) run `python3 -m http.server 3000` and open http://localhost:3000. No build or API keys are required.
 
 ## Walkthrough
 

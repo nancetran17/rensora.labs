@@ -1,9 +1,45 @@
 {
   "components": [
-    { "id": "simulation", "path": "components/simulation", "dri": "nancetran17", "agents": ["claude", "codex"], "goal": "Generate realistic, varied, deterministic synthetic shifts on 5 West" },
-    { "id": "twin", "path": "components/twin", "dri": "nancetran17", "agents": ["claude", "codex"], "goal": "Mirror the floor exactly from the event stream, fast" },
-    { "id": "agents", "path": "components/agents", "dri": "nancetran17", "agents": ["claude", "codex"], "goal": "Catch deterioration early with few false alarms and a short, explained task list" },
-    { "id": "ui", "path": "components/ui", "dri": "nancetran17", "agents": ["claude", "codex"], "goal": "Show the whole floor and the work that matters, urgent first, accessible and fast" }
+    {
+      "id": "simulation",
+      "path": "components/simulation",
+      "dri": "nancetran17",
+      "agents": [
+        "claude",
+        "codex"
+      ],
+      "goal": "Generate realistic, varied, deterministic synthetic shifts on 5 West"
+    },
+    {
+      "id": "twin",
+      "path": "components/twin",
+      "dri": "nancetran17",
+      "agents": [
+        "claude",
+        "codex"
+      ],
+      "goal": "Mirror the floor exactly from the event stream, fast"
+    },
+    {
+      "id": "agents",
+      "path": "components/agents",
+      "dri": "nancetran17",
+      "agents": [
+        "claude",
+        "codex"
+      ],
+      "goal": "Catch deterioration early with few false alarms and a short, explained task list"
+    },
+    {
+      "id": "ui",
+      "path": "components/ui",
+      "dri": "nancetran17",
+      "agents": [
+        "claude",
+        "codex"
+      ],
+      "goal": "Show the whole floor and the work that matters, urgent first, accessible and fast"
+    }
   ],
   "gate": {
     "minImprovement": 0.1,
@@ -17,6 +53,7 @@
     ".claude/",
     "dashboard/",
     "components/*/eval/",
+    "components/*/prototype/",
     "components/*/AGENTS.md",
     "AGENTS.md",
     "CLAUDE.md",

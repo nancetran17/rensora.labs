@@ -324,7 +324,7 @@ function device(t) {
     p(
       room
         ? roomName(room) + " · Station " + station(room)
-        : "4 West · Equipment",
+        : "5 West · Equipment",
     ) +
       stat("Status", room ? "In use" : "Available") +
       stat("Last checked", clock(shift - 5)) +
@@ -493,7 +493,7 @@ function sidebar() {
   if (panel === "answer")
     return (
       back("Ask Rensora") +
-      p("4 West · As of " + clock(shift)) +
+      p("5 West · As of " + clock(shift)) +
       answer +
       b("Ask another question", "$('input[name=q]').focus()", "link")
     );
@@ -562,7 +562,7 @@ function sidebar() {
   if (page === "Team")
     return (
       h("Care team") +
-      p("4 West · 6 nurses on shift") +
+      p("5 West · 6 nurses on shift") +
       names.map((_, i) => staff(i)).join("") +
       (!day && moved < 0
         ? b("Review staffing proposal", "move()", "green wide")
@@ -1013,7 +1013,7 @@ function simulationUI() {
   if (page === "Predict")
     return (
       '<div class="layout pred"><div class="canvas"><div class="tools">' +
-      group("<h1>4 West / Med–Surg</h1>" + tag("Forecast")) +
+      group("<h1>5 West / Med–Surg</h1>" + tag("Forecast")) +
       '</div><div class="stage">' +
       projected(0) +
       "</div></div><aside>" +
@@ -1140,7 +1140,7 @@ function render() {
     : '<div class="layout"><div class="canvas"><div class="tools">' +
       group(
         (room ? b(icon("arrow-left"), "go('Floor')", "bare") : "") +
-          "<h1>4 West / " +
+          "<h1>5 West / " +
           (room ? roomName(room) : "Med–Surg") +
           "</h1>" +
           tag(panel === "draft" ? "Preview" : '<i class="dot"></i> Demo'),

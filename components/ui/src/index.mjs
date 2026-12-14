@@ -2,7 +2,7 @@
 // Contract: render({ floor, tasks }) -> string (a complete, self-contained HTML document)
 //   floor follows floor.schema.json, tasks follow task.schema.json.
 //   Every bed must carry data-bed-id, every visible task data-task-id (the scorecard looks for them).
-// The isometric 3D twin mockup lives in project files (mockups/mission-control); porting it here
+// The target design is the clickable prototype in components/ui/prototype/; growing toward it
 // is the big next step for this station.
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
