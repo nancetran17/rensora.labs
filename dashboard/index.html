@@ -272,7 +272,7 @@
     <ol class="sub" style="padding-left:18px;margin:10px 0">
       <li><a id="c-make" target="_blank" rel="noopener">Make a key on GitHub</a> (fine-grained token).</li>
       <li>Repository access: <b>Only select repositories</b> → <b id="c-repo"></b>.</li>
-      <li>Permissions: <b>Contents</b>, <b>Issues</b>, <b>Pull requests</b> → Read and write. Expiry 90 days is fine.</li>
+      <li>Permissions: <b>Contents</b>, <b>Issues</b>, <b>Pull requests</b> → Read and write; <b>Deployments</b> → Read (for preview links). Expiry 90 days is fine.</li>
       <li>Generate, copy, paste it here.</li>
     </ol>
     <label for="c-token">Token</label>
@@ -562,11 +562,24 @@ function deltaOf(p) {
   return r ? +r.delta : null;
 }
 function prDept(p) { return labelVal(p, 'station') || (pullTicket(p) && deptOf(pullTicket(p))) || (/^agent\/[^/]+\/([^/]+)/.exec(p.head?.ref || '') || [])[1] || ''; }
-function previewUrl(p) { return PREVIEWS.get(p.number) ? `./previews/pr-${p.number}/` : null; }
+function previewUrl(p) { const v = PREVIEWS.get(p.number); return typeof v === 'string' ? v : v ? `./previews/pr-${p.number}/` : null; }
+// Preview of the demo for a PR: Vercel's preview deployment of the demo project (reported to GitHub as a
+// deployment whose environment names "demo"), else the GitHub Pages copy at ./previews/pr-<n>/.
+async function vercelPreview(p) {
+  if (!p.head?.sha) return null;
+  const deps = await api(repoApi(`/deployments?sha=${p.head.sha}&per_page=20`));
+  for (const d of deps.filter((x) => /demo/i.test(x.environment || '') && !/production/i.test(x.environment || ''))) {
+    const st = await api(repoApi(`/deployments/${d.id}/statuses?per_page=1`));
+    if (st[0]?.state === 'success' && st[0].environment_url) return st[0].environment_url;
+  }
+  return null;
+}
 async function checkPreviews() {
   if (DATA.sample || !/^https?:/.test(location.protocol)) return;
   for (const p of reviewQueue()) {
-    if (PREVIEWS.get(p.number) || prDept(p) !== 'ui') continue;
+    if (typeof PREVIEWS.get(p.number) === 'string' || prDept(p) !== 'ui') continue;
+    try { const u = await vercelPreview(p); if (u) { PREVIEWS.set(p.number, u); continue; } } catch {}
+    if (PREVIEWS.get(p.number)) continue;
     try { const r = await fetch(`./previews/pr-${p.number}/index.html`, { method: 'HEAD', cache: 'no-store' }); PREVIEWS.set(p.number, r.ok); } catch {}
   }
 }
@@ -584,7 +597,7 @@ function reviewCard(p, { inDrawer = false } = {}) {
     <div class="rtitle">${esc(cleanTitle(t ? t.title : p.title))}</div>
     ${noteOf(p) ? `<div class="rnote">${esc(noteOf(p))}</div>` : ''}
     <div class="ractions">
-      ${pv ? `<a class="btn" href="${pv}" target="_blank" rel="noopener">Preview ↗</a>` : d === 'ui' ? '<span class="sub" title="Built by the Scoreboard workflow">preview building…</span>' : ''}
+      ${pv ? `<a class="btn" href="${pv}" target="_blank" rel="noopener">Preview ↗</a>` : d === 'ui' ? '<span class="sub" title="Vercel builds a preview for every PR">preview building…</span>' : ''}
       ${files ? `<a class="btn" href="${esc(files)}" target="_blank" rel="noopener">See changes ↗</a>` : ''}
       <button class="ok" data-act="approve" data-pr="${p.number}">Approve &amp; go live</button>
       ${t && !inDrawer ? `<button data-act="open" data-t="${t.number}">Send back…</button>` : ''}
@@ -788,7 +801,7 @@ const owner = (DATA.repo || '').split('/')[0];
 document.getElementById('c-repo').textContent = DATA.repo || '';
 document.getElementById('c-make').href = `https://github.com/settings/personal-access-tokens/new?${new URLSearchParams({
   name: 'Rensora control room', description: 'Create tickets, send follow-ups, approve agent work from the control room.',
-  target_name: owner, expires_in: '90', contents: 'write', issues: 'write', pull_requests: 'write' })}`;
+  target_name: owner, expires_in: '90', contents: 'write', issues: 'write', pull_requests: 'write', deployments: 'read' })}`;
 function openConnect() { document.getElementById('c-token').value = ''; document.getElementById('c-remember').checked = !!localStorage.getItem(tokenKey); cdlg.showModal(); }
 document.getElementById('connect').onclick = openConnect;
 document.getElementById('c-forget').onclick = () => { auth.set(''); auth.login = null; showConn(); toast('Disconnected. The key was removed from this browser.'); };
