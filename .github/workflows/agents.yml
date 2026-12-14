@@ -151,7 +151,7 @@ jobs:
           git config user.name "rensora-factory ($AGENT)"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git checkout -b "$BRANCH"
-          git add -A -- . ':!out' ':!dist'
+          git add -A  # out/ and dist/ are gitignored
           git commit -qm "[$AGENT] improve $COMPONENT (score ${DELTA:+$DELTA})" -m "$(head -c 2000 out/agent-note.md 2>/dev/null || true)" -m "Agent: $AGENT"
           git push -q origin "$BRANCH"
           {
