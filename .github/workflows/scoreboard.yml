@@ -1,4 +1,5 @@
-# Publishes the scoreboard (and the latest assembled floor) to GitHub Pages after every CI or Agents run.
+# Publishes the scoreboard (and the latest assembled floor) to GitHub Pages after every CI, Agents or Tickets run,
+# and asks Vercel to rebuild its copy (see the vercel job at the bottom).
 #   https://<owner>.github.io/<repo>/        -> agent factory scoreboard
 #   https://<owner>.github.io/<repo>/floor/  -> end-of-shift screen from the current main
 #   https://<owner>.github.io/<repo>/prototype/ -> the ui station's target design (Codex prototype)
@@ -84,3 +85,15 @@ jobs:
     steps:
       - id: deploy
         uses: actions/deploy-pages@v5
+
+  # Vercel hosts the control room too (vercel.json). Its build reads the same GitHub data, so after
+  # each change here, ping its deploy hook to rebuild. Set the secret VERCEL_DEPLOY_HOOK to turn this on.
+  vercel:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Rebuild the control room on Vercel
+        env:
+          HOOK: ${{ secrets.VERCEL_DEPLOY_HOOK }}
+        run: |
+          if [ -z "$HOOK" ]; then echo "No VERCEL_DEPLOY_HOOK secret; skipping."; exit 0; fi
+          curl -fsS -X POST "$HOOK" >/dev/null && echo "Vercel rebuild requested."

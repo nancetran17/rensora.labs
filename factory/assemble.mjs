@@ -12,7 +12,7 @@ import { createAgents } from '../components/agents/src/index.mjs';
 import { render } from '../components/ui/src/index.mjs';
 import { validate } from './lib/schema.mjs';
 
-export function assemble({ scenario = 'night', seed = 1 } = {}) {
+export function assemble({ scenario = 'night', seed = 1, withState = false } = {}) {
   const problems = [];
   const check = (schema, obj, where) => {
     const errs = validate(schema, obj);
@@ -33,7 +33,9 @@ export function assemble({ scenario = 'night', seed = 1 } = {}) {
   const html = render({ floor: snapshot, tasks: tasks.slice(-50) });
   if (typeof html !== 'string' || !html.includes('<html')) problems.push('ui.render did not return an HTML document');
   for (const b of snapshot.beds) if (!html.includes(`data-bed-id="${b.id}"`)) problems.push(`ui is missing bed ${b.id}`);
-  return { scenario, seed, events: events.length, tasks: tasks.length, stat: tasks.filter((t) => t.priority === 'stat').length, problems, html };
+  const result = { scenario, seed, events: events.length, tasks: tasks.length, stat: tasks.filter((t) => t.priority === 'stat').length, problems, html };
+  // the app's backend (app/api/shift.mjs) also wants the floor and the task list itself
+  return withState ? { ...result, floor: snapshot, taskList: tasks } : result;
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
