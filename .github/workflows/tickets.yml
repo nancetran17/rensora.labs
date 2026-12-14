@@ -61,6 +61,8 @@ jobs:
             console.log('agent=' + agentOf(i));
             console.log('branch=' + ticketBranch(i));
           " >> "$GITHUB_OUTPUT"
+          # work lands on staging first (staging.rensoralabs.com); main is production
+          if git ls-remote --exit-code --heads origin staging >/dev/null; then echo "base=staging" >> "$GITHUB_OUTPUT"; else echo "base=${{ github.event.repository.default_branch }}" >> "$GITHUB_OUTPUT"; fi
           cat "$GITHUB_OUTPUT"
 
       - name: Missing department
@@ -105,16 +107,18 @@ jobs:
         if: steps.handoff.outputs.mode != 'cloud'
         env:
           BRANCH: ${{ steps.t.outputs.branch }}
+          BASE: ${{ steps.t.outputs.base }}
         run: |
           git config user.name "rensora-factory"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           if git ls-remote --exit-code --heads origin "$BRANCH" >/dev/null; then
             git fetch -q origin "$BRANCH" && git checkout -q -B "$BRANCH" FETCH_HEAD
             # pick up anything you approved since; on a conflict, keep going and let review show it
-            git merge -q --no-edit origin/main 2>/dev/null || git merge --abort 2>/dev/null || true
+            git fetch -q origin "$BASE"
+            git merge -q --no-edit "origin/$BASE" 2>/dev/null || git merge --abort 2>/dev/null || true
             echo "continuing on $BRANCH"
           else
-            git checkout -q -b "$BRANCH"
+            git fetch -q origin "$BASE" && git checkout -q -b "$BRANCH" FETCH_HEAD
           fi
           node factory/score.mjs --out out/base >/dev/null
           node factory/ticket-prompt.mjs out/issue.json out/comments.json > out/prompt.md
@@ -164,6 +168,7 @@ jobs:
           AGENT: ${{ steps.t.outputs.agent }}
           DEPT: ${{ steps.t.outputs.dept }}
           BRANCH: ${{ steps.t.outputs.branch }}
+          BASE: ${{ steps.t.outputs.base }}
           AGENT_OUTCOME: ${{ steps.claude.outcome || steps.codex.outcome }}
           EXEC_FILE: ${{ steps.claude.outputs.execution_file }}
         run: |
@@ -199,13 +204,13 @@ jobs:
           } > out/pr-body.md
           if [ -z "$PR" ]; then
             TITLE=$(gh api "repos/$GITHUB_REPOSITORY/issues/$TICKET" --jq .title)
-            PR=$(gh api "repos/$GITHUB_REPOSITORY/pulls" -f title="$TITLE" -f head="$BRANCH" -f base="${{ github.event.repository.default_branch }}" -F body=@out/pr-body.md --jq .number)
+            PR=$(gh api "repos/$GITHUB_REPOSITORY/pulls" -f title="$TITLE" -f head="$BRANCH" -f base="$BASE" -F body=@out/pr-body.md --jq .number)
           else
             gh api -X PATCH "repos/$GITHUB_REPOSITORY/pulls/$PR" -F body=@out/pr-body.md >/dev/null
           fi
           gh api "repos/$GITHUB_REPOSITORY/issues/$PR/labels" -f "labels[]=needs-review" -f "labels[]=station:$DEPT" -f "labels[]=agent:$AGENT" >/dev/null || true
           PREVIEW=""
-          if grep -q '^components/ui/prototype/' out/changed.txt || git diff --name-only origin/main...HEAD | grep -q '^components/ui/prototype/'; then
+          if grep -q '^components/ui/prototype/' out/changed.txt || git diff --name-only "origin/$BASE"...HEAD | grep -q '^components/ui/prototype/'; then
             PREVIEW=" · a preview link of the app appears on the PR and in your review queue in a minute or two"
           fi
           comment "✅ Ready for your review in #$PR$PREVIEW. Approve or send back from the control room, or reply here with the next change."

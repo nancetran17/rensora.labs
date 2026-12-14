@@ -57,3 +57,17 @@ test('path helpers', () => {
   assert.equal(laneOf('components/twin/src/x.mjs'), 'twin');
   assert.deepEqual(parseAgentBranch('agent/codex/ui/123'), { agent: 'codex', component: 'ui' });
 });
+
+test('a ticket that changes the live demo is ready for review without a score gain', () => {
+  const d = decide({ base, head: base, changed: ['components/ui/prototype/app.js', 'components/ui/prototype/style.css'], branch: 'agent/claude/ui/ticket-5' });
+  assert.equal(d.decision, 'review', d.reasons.join('\n'));
+});
+
+test('a ticket still gets stopped for breaking something or editing the exam', () => {
+  const broke = decide({ base, head: { ...base, ui: card(40) }, changed: ['components/ui/src/index.mjs'], branch: 'agent/claude/ui/ticket-5' });
+  assert.equal(broke.decision, 'reject');
+  const exam = decide({ base, head: base, changed: ['components/ui/eval/score.mjs'], branch: 'agent/claude/ui/ticket-5' });
+  assert.equal(exam.decision, 'needs-human');
+  const other = decide({ base, head: base, changed: ['components/agents/prototype/x.js'], branch: 'agent/claude/ui/ticket-5' });
+  assert.equal(other.decision, 'needs-human');
+});

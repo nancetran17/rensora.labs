@@ -96,13 +96,30 @@ Work done outside (Codex cloud, Codex CLI, Claude Code) becomes a ticket automat
 To act from the control room, click **Connect GitHub** and paste a fine-grained token limited to this repo
 (Contents, Issues, Pull requests: read and write). It stays in your browser.
 
+## Three tiers: production, staging, control panel
+
+| Tier | Branch | Where | Who sees it |
+|---|---|---|---|
+| **Production** | `main` | rensoralabs.com | customers, judges, investors |
+| **Staging** | `staging` | staging.rensoralabs.com, plus a preview link for every branch and PR | you and the team |
+| **Control panel** | (reads GitHub) | control.rensoralabs.com | you and the team |
+
+Every ticket and agent PR targets `staging`. **Approve** in the review queue merges it into staging; the ticket shows
+**On staging**. When you're happy, **Publish to rensoralabs.com** in the control panel merges staging into main; the
+shipped tickets close as **Live** (`.github/workflows/release.yml`). Anything merged straight into main is synced back
+into staging automatically.
+
+**Adding an engineer to a department:** invite them to the repo (Settings → Collaborators), put their GitHub handle on
+that department in `.github/CODEOWNERS` and as `dri` in `factory/components.json`. The control panel shows each
+department's owner, and GitHub asks them to review changes to their folder.
+
 ## Hosting on Vercel
 
 Two Vercel projects, both imported from this repo. GitHub still runs the agents, tickets and reviews.
 
 | Vercel project | Root directory | Serves | Domain |
 |---|---|---|---|
-| `rensora-app` | `app` (uses `app/vercel.json`) | **the product**, plus a preview URL for every PR | `rensoralabs.com` (+ `www`) |
+| `rensora-app` | `app` (uses `app/vercel.json`) | **the product**: `main` = production, `staging` branch = staging, a preview URL for every PR | `rensoralabs.com` (+ `www`), `staging.rensoralabs.com` (Git branch `staging`) |
 | `rensora-control-room` | repo root (uses `vercel.json`) | control room, `/floor/`, `/prototype/`; builds `main` only | `control.rensoralabs.com` |
 
 The product (`factory/build-app.mjs`) is the whole pipeline, rebuilt on every deploy:

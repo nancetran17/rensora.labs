@@ -117,6 +117,15 @@
   select, textarea, input { width: 100%; font: inherit; color: inherit; background: var(--surface-2); border: 1px solid var(--border); border-radius: 6px; padding: 7px 9px; }
   textarea { min-height: 110px; resize: vertical; }
 
+  /* release tiers */
+  .tiers { display: grid; grid-template-columns: 1fr 24px 1fr 24px 1fr 1.1fr; gap: 10px; align-items: stretch; }
+  @media (max-width: 1000px) { .tiers { grid-template-columns: 1fr; } .tarrow { display: none; } }
+  .tier { background: var(--surface-2); border-radius: 10px; padding: 10px 12px; display: grid; gap: 2px; }
+  .tier .big { font-size: 24px; font-weight: 650; }
+  .tier.prod { border: 1px solid #1d7a33; }
+  .tier.act { background: transparent; border: 1px dashed var(--border); align-content: center; gap: 6px; }
+  .tarrow { display: grid; place-items: center; color: var(--text-secondary); font-size: 18px; }
+  .st.staging::before { color: var(--series-1); } .st.live::before { content: "✓"; color: var(--good); }
   /* work desk: review queue + departments */
   .toast { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); background: var(--surface-3); border: 1px solid var(--border); border-radius: 8px; padding: 9px 14px; font-size: 13px; display: none; z-index: 20; max-width: 90vw; }
   .conn { font-size: 12px; color: var(--text-secondary); display: inline-flex; align-items: center; gap: 6px; }
@@ -178,6 +187,11 @@
 </header>
 <div id="banner"></div>
 <main>
+  <section aria-labelledby="h-release">
+    <h2 id="h-release">Release <span class="sub">· approved work goes to staging for you and the team; publish when you're happy and customers see it.</span></h2>
+    <div id="release"></div>
+  </section>
+
   <section aria-labelledby="h-review">
     <h2 id="h-review">Review queue <span class="sub" id="review-sub">· agents' finished work. Nothing goes live until you approve it.</span></h2>
     <div class="rq" id="review"></div>
@@ -520,9 +534,11 @@ const agentName = (x) => labelVal(x, 'agent') || (typeof agentOf === 'function' 
 const cleanTitle = (t) => String(t || '').replace(/^\[[^\]]+\]\s*/, '');
 const STATUS = {
   review: 'Ready for review', question: 'Agent asked you', failed: "Couldn't run", working: 'Working',
-  codex: 'In Codex cloud', queued: 'Queued', logged: 'Logged · done locally', done: 'Done', dropped: 'Dropped',
+  codex: 'In Codex cloud', queued: 'Queued', staging: 'On staging', logged: 'Logged · done locally', live: 'Live', done: 'Done', dropped: 'Dropped',
 };
-const ORDER = ['review', 'question', 'failed', 'working', 'codex', 'queued', 'logged', 'done', 'dropped'];
+const ORDER = ['review', 'question', 'failed', 'working', 'codex', 'queued', 'staging', 'logged', 'live', 'done', 'dropped'];
+const SITES = DATA.sites || {};
+let RELEASE = DATA.release || null; // { ahead, commits: [{ sha, message }] } staging vs main
 const tokenKey = 'rensora-control-room-token';
 const auth = {
   get token() { return sessionStorage.getItem(tokenKey) || localStorage.getItem(tokenKey) || ''; },
@@ -599,7 +615,7 @@ function reviewCard(p, { inDrawer = false } = {}) {
     <div class="ractions">
       ${pv ? `<a class="btn" href="${pv}" target="_blank" rel="noopener">Preview ↗</a>` : d === 'ui' ? '<span class="sub" title="Vercel builds a preview for every PR">preview building…</span>' : ''}
       ${files ? `<a class="btn" href="${esc(files)}" target="_blank" rel="noopener">See changes ↗</a>` : ''}
-      <button class="ok" data-act="approve" data-pr="${p.number}">Approve &amp; go live</button>
+      <button class="ok" data-act="approve" data-pr="${p.number}" title="Merges into ${esc(p.base?.ref || 'main')}">${p.base?.ref === 'staging' ? 'Approve → staging' : 'Approve &amp; go live'}</button>
       ${t && !inDrawer ? `<button data-act="open" data-t="${t.number}">Send back…</button>` : ''}
       <button class="ghost" data-act="discard" data-pr="${p.number}">Discard</button>
     </div></div>`;
@@ -617,11 +633,11 @@ function renderDepts() {
   document.getElementById('depts').innerHTML = comps.map((c) => {
     const mine = TICKETS.filter((t) => deptOf(t) === c.id).map((t) => ({ t, st: statusOf(t, PULLS) }));
     const count = (st) => mine.filter((x) => x.st === st).length;
-    const visible = mine.filter((x) => showDone || !['done', 'dropped', 'logged'].includes(x.st) || (DATA.sample ? now : Date.now()) - Date.parse(x.t.closed_at || x.t.updated_at) < 864e5)
+    const visible = mine.filter((x) => showDone || !['done', 'dropped', 'logged', 'live'].includes(x.st) || (DATA.sample ? now : Date.now()) - Date.parse(x.t.closed_at || x.t.updated_at) < 864e5)
       .sort((a, b) => ORDER.indexOf(a.st) - ORDER.indexOf(b.st) || b.t.updated_at.localeCompare(a.t.updated_at));
     const summary = [['review', 'to review'], ['working', 'working'], ['queued', 'queued']].map(([k, w]) => (count(k) ? `${count(k)} ${w}` : '')).filter(Boolean).join(' · ');
     return `<div class="dept" style="--c:${colorOf[c.id]}">
-      <div class="dh"><b>${esc(c.id)}</b><span class="sub">${summary || `${mine.length} tickets`}</span><button class="add" data-act="new" data-dept="${c.id}" title="New ${esc(c.id)} ticket">＋</button></div>
+      <div class="dh"><b>${esc(c.id)}</b><span class="sub">${summary || `${mine.length} tickets`}</span><span class="sub" title="Owner (DRI): reviews this department's work">· @${esc(c.dri)}</span><button class="add" data-act="new" data-dept="${c.id}" title="New ${esc(c.id)} ticket">＋</button></div>
       ${visible.length ? visible.map(({ t, st }) => `<button class="tk" data-act="open" data-t="${t.number}">
         <span class="tt">${esc(cleanTitle(t.title))}</span>
         <span class="tm"><span class="st ${st}">${STATUS[st]}</span>#${t.number} · ${esc(agentName(t))} · ${ago(t.updated_at)}</span></button>`).join('')
@@ -743,8 +759,11 @@ async function approve(btn) {
   try {
     await api(repoApi(`/pulls/${p.number}/merge`), { method: 'PUT', body: { merge_method: 'squash', commit_title: `${p.title} (#${p.number})` } });
     p.state = 'closed';
-    const t = pullTicket(p); if (t) { t.state = 'closed'; t.state_reason = 'completed'; }
-    toast(`Approved. #${p.number} is merged and goes live on the next build (a few minutes).`);
+    const t = pullTicket(p);
+    const staged = p.base?.ref === 'staging';
+    if (t && staged) t.labels = [...(t.labels || []), { name: 'on-staging' }];
+    else if (t) { t.state = 'closed'; t.state_reason = 'completed'; }
+    toast(staged ? `Approved. #${p.number} is on staging in a few minutes. Publish when you're happy.` : `Approved. #${p.number} is merged and goes live on the next build (a few minutes).`);
     renderWork(); if (drawer.open && t) openDrawer(t.number);
     setTimeout(refresh, 5000);
   } catch (e) { btn.disabled = false; toast(`${e.message}. If checks are still running, try again in a minute.`, 9000); }
@@ -771,6 +790,7 @@ document.addEventListener('click', (e) => {
   else if (act === 'new') openNewTicket(b.dataset.dept);
   else if (act === 'approve') approve(b);
   else if (act === 'discard') discard(b);
+  else if (act === 'publish') publish(b);
 });
 
 // ---------- new ticket dialog
@@ -836,6 +856,7 @@ async function refresh() {
     ]);
     TICKETS = issues.filter((i) => !i.pull_request);
     PULLS = pulls;
+    try { const c = await api(repoApi('/compare/main...staging')); RELEASE = { ahead: c.ahead_by, behind: c.behind_by, commits: (c.commits || []).map((x) => ({ sha: x.sha, message: x.commit.message.split('\n')[0] })) }; } catch { RELEASE = null; }
     lastSync = Date.now();
     await checkPreviews();
     renderWork(); showConn();
@@ -847,7 +868,42 @@ setInterval(() => { if (!auth.token && ++ticks % 9 === 0) refresh(); }, 20000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden && auth.token) refresh(); });
 document.getElementById('show-done').onchange = renderDepts;
 
-function renderWork() { renderReview(); renderDepts(); needs(); }
+// ---------- release: production <- staging <- PRs
+function renderRelease() {
+  const host = document.getElementById('release');
+  const onStaging = TICKETS.filter((t) => statusOf(t, PULLS) === 'staging');
+  const live = TICKETS.filter((t) => statusOf(t, PULLS) === 'live').slice(0, 3);
+  const r = RELEASE;
+  const site = (k, label) => (SITES[k] ? `<a href="${esc(SITES[k])}" target="_blank" rel="noopener">${label} ↗</a>` : label);
+  const pending = r ? r.ahead : onStaging.length;
+  host.innerHTML = `
+    <div class="tiers">
+      <div class="tier"><div class="sub">1 · Review queue</div><div class="big">${reviewQueue().length}</div><div class="sub">waiting for you</div></div>
+      <div class="tarrow" aria-hidden="true">→</div>
+      <div class="tier"><div class="sub">2 · Staging ${site('staging', 'open')}</div><div class="big">${onStaging.length}</div><div class="sub">approved ticket${onStaging.length === 1 ? '' : 's'}${r ? ` · ${r.ahead} change${r.ahead === 1 ? '' : 's'} not published` : ''}</div></div>
+      <div class="tarrow" aria-hidden="true">→</div>
+      <div class="tier prod"><div class="sub">3 · Production ${site('production', 'rensoralabs.com')}</div><div class="big">${live.length ? '✓' : '–'}</div><div class="sub">${live.length ? `latest: ${live.map((t) => esc(cleanTitle(t.title)).slice(0, 40)).join(' · ')}` : 'what customers see'}</div></div>
+      <div class="tier act">
+        <button class="primary" data-act="publish" ${pending ? '' : 'disabled'}>Publish to rensoralabs.com</button>
+        <div class="sub">${pending ? `Ships everything on staging${onStaging.length ? `: ${onStaging.map((t) => '#' + t.number).join(', ')}` : ''}.` : 'Nothing new on staging.'}</div>
+      </div>
+    </div>`;
+}
+async function publish(btn) {
+  if (needKey(`${repoUrl}/compare/main...staging`)) return;
+  if (!confirmTwice(btn, 'Click again to publish')) return;
+  btn.disabled = true;
+  try {
+    const open = await api(repoApi(`/pulls?state=open&head=${DATA.repo.split('/')[0]}:staging&base=main`));
+    const notes = TICKETS.filter((t) => statusOf(t, PULLS) === 'staging').map((t) => `- #${t.number} ${cleanTitle(t.title)}`).join('\n');
+    const pr = open[0] || await api(repoApi('/pulls'), { method: 'POST', body: { head: 'staging', base: 'main', title: `Publish to production (${new Date().toLocaleDateString()})`, body: `Publishing staging to rensoralabs.com.\n\n${notes || '(no tickets, other changes)'}\n` } });
+    await api(repoApi(`/pulls/${pr.number}/merge`), { method: 'PUT', body: { merge_method: 'merge', commit_title: `Publish to production (#${pr.number})` } });
+    toast('Published. rensoralabs.com updates in a few minutes, and the shipped tickets close as Live.', 8000);
+    setTimeout(refresh, 6000);
+  } catch (e) { btn.disabled = false; toast(`${e.message}. If checks are still running, try again in a minute.`, 9000); }
+}
+
+function renderWork() { renderRelease(); renderReview(); renderDepts(); needs(); }
 
 function render() { renderWork(); line(); feed(); leaderboard(); station(); chart(); }
 render();

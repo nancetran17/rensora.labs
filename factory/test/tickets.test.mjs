@@ -30,6 +30,9 @@ test('status follows the ticket through its life', () => {
   assert.equal(statusOf(issue(1, ['ticket', 'logged']), pulls), 'logged');
   assert.equal(statusOf(issue(1, ['ticket'], { state: 'closed', state_reason: 'completed' }), pulls), 'done');
   assert.equal(statusOf(issue(1, ['ticket'], { state: 'closed', state_reason: 'not_planned' }), pulls), 'dropped');
+  assert.equal(statusOf(issue(1, ['ticket', 'on-staging']), pulls), 'staging', 'approved, waiting to be published');
+  assert.equal(statusOf(issue(1, ['ticket', 'on-staging', 'working']), pulls), 'working', 'a follow-up on staged work');
+  assert.equal(statusOf(issue(1, ['ticket', 'live'], { state: 'closed', state_reason: 'completed' }), pulls), 'live');
 });
 
 test('the page gets the same helpers as plain source', () => {

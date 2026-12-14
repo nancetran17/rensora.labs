@@ -34,6 +34,7 @@ let data = {
   generatedAt: new Date().toISOString(),
   repo: process.env.GITHUB_REPOSITORY || 'nancetran17/rensora.labs',
   components: registry.components,
+  sites: registry.sites || {},
   history,
   feedback: normalizeFeedback(readJson(arg('--issues'), [])),
   openPRs: pulls.map((p) => ({ number: p.number, title: p.title, url: p.html_url, ref: p.head.ref, createdAt: p.created_at })),
