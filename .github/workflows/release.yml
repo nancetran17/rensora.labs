@@ -1,0 +1,78 @@
+# Release tiers: production (main -> rensoralabs.com) <- staging (staging -> staging.rensoralabs.com) <- PRs.
+#   a ticket's PR merges into staging   -> ticket gets "on-staging" ("Approved, on staging")
+#   staging is published into main      -> every "on-staging" ticket gets "live" and closes
+#   anything lands on main              -> main is merged back into staging, so staging never falls behind
+# Publish from the control panel ("Publish to rensoralabs.com"), or open a PR staging -> main yourself.
+name: Release
+on:
+  pull_request:
+    types: [closed]
+    branches: [staging]
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+  issues: write
+  pull-requests: read
+
+jobs:
+  staged:
+    if: github.event_name == 'pull_request' && github.event.pull_request.merged
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Mark the ticket as on staging
+        env:
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" > pr.json
+          T=$(node --input-type=module -e "
+            import { readFileSync } from 'node:fs';
+            import { ticketOfPull } from './factory/lib/tickets.mjs';
+            console.log(ticketOfPull(JSON.parse(readFileSync('pr.json', 'utf8'))) || '');
+          ")
+          if [ -z "$T" ]; then echo "No ticket on #$PR."; exit 0; fi
+          gh api -X POST "repos/$GITHUB_REPOSITORY/issues/$T/labels" -f "labels[]=on-staging" >/dev/null
+          printf '✅ Approved in #%s and on **staging** (https://staging.rensoralabs.com). It goes live on rensoralabs.com when you publish.\n\n<!-- factory -->\n' "$PR" > c.md
+          gh api "repos/$GITHUB_REPOSITORY/issues/$T/comments" -F body=@c.md >/dev/null
+
+  live:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Close tickets that just went live
+        run: |
+          if ! git ls-remote --exit-code --heads origin staging >/dev/null; then echo "No staging branch."; exit 0; fi
+          git fetch -q origin staging
+          # only when everything on staging is now in main (a publish), not on a hotfix to main
+          if ! git merge-base --is-ancestor FETCH_HEAD HEAD; then echo "Staging has unpublished changes; nothing goes live yet."; exit 0; fi
+          for T in $(gh api "repos/$GITHUB_REPOSITORY/issues?labels=on-staging&state=open&per_page=100" --jq '.[].number'); do
+            gh api -X POST "repos/$GITHUB_REPOSITORY/issues/$T/labels" -f "labels[]=live" >/dev/null
+            gh api -X DELETE "repos/$GITHUB_REPOSITORY/issues/$T/labels/on-staging" >/dev/null 2>&1 || true
+            printf '🚀 **Live** on https://rensoralabs.com (published in %s).\n\n<!-- factory -->\n' "${GITHUB_SHA:0:7}" > c.md
+            gh api "repos/$GITHUB_REPOSITORY/issues/$T/comments" -F body=@c.md >/dev/null
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/$T" -f state=closed -f state_reason=completed >/dev/null
+            echo "ticket #$T is live"
+          done
+      - name: Keep staging up to date with main
+        run: |
+          if ! git ls-remote --exit-code --heads origin staging >/dev/null; then exit 0; fi
+          git fetch -q origin staging
+          if git merge-base --is-ancestor HEAD FETCH_HEAD; then echo "staging already has main."; exit 0; fi
+          if git merge-base --is-ancestor FETCH_HEAD HEAD; then
+            # nothing unpublished on staging: just move it forward to main (no extra commit)
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/git/refs/heads/staging" -f sha="$GITHUB_SHA" -F force=false >/dev/null && echo "staging fast-forwarded to main"
+          else
+            gh api "repos/$GITHUB_REPOSITORY/merges" -f base=staging -f head="$GITHUB_SHA" \
+              -f commit_message="Sync staging with main (${GITHUB_SHA:0:7})" >/dev/null \
+              && echo "merged main into staging" \
+              || echo "::warning::Couldn't merge main into staging automatically (conflict?). Merge it by hand."
+          fi

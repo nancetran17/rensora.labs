@@ -67,6 +67,15 @@ jobs:
         with:
           node-version: 22
 
+      - name: Start from staging (main is production)
+        id: base
+        run: |
+          if git ls-remote --exit-code --heads origin staging >/dev/null; then
+            git fetch -q origin staging && git checkout -q --detach FETCH_HEAD && echo "base=staging" >> "$GITHUB_OUTPUT"
+          else
+            echo "base=${{ github.event.repository.default_branch }}" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Score before
         run: node factory/score.mjs --out out/base
 
@@ -159,7 +168,7 @@ jobs:
             echo; echo "**Agent's note:**"; echo; sed 's/^/> /' out/agent-note.md 2>/dev/null || echo "> (none)"
             echo; cat out/comment.md
           } > out/pr-body.md
-          PR=$(gh api "repos/$GITHUB_REPOSITORY/pulls" -f title="[$AGENT] improve $COMPONENT ${DELTA:+(+$DELTA)}" -f head="$BRANCH" -f base="${{ github.event.repository.default_branch }}" -F body=@out/pr-body.md --jq .number)
+          PR=$(gh api "repos/$GITHUB_REPOSITORY/pulls" -f title="[$AGENT] improve $COMPONENT ${DELTA:+(+$DELTA)}" -f head="$BRANCH" -f base="${{ steps.base.outputs.base }}" -F body=@out/pr-body.md --jq .number)
           echo "number=$PR" >> "$GITHUB_OUTPUT"
           echo "url=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/pull/$PR" >> "$GITHUB_OUTPUT"
           AUTO_MERGE=$(node -p "require('./factory/components.json').gate.autoMerge === true")

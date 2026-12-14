@@ -6,7 +6,7 @@ name: CI
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, staging]
   workflow_dispatch:
 
 permissions:
@@ -89,7 +89,7 @@ jobs:
         run: node factory/score.mjs --out out/scores --strict
 
       - name: Record scoreboard row
-        if: github.event_name == 'push'
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         uses: ./.github/actions/record-row
         with:
           kind: main

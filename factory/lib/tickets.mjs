@@ -67,7 +67,7 @@ export function slimPull(p) {
   return {
     number: p.number, title: p.title, body: (p.body || '').slice(0, 6000), state: p.state, draft: !!p.draft, merged_at: p.merged_at || null,
     labels: labelNames(p).map((name) => ({ name })), html_url: p.html_url, created_at: p.created_at, updated_at: p.updated_at,
-    head: { ref: p.head?.ref, sha: p.head?.sha }, user: { login: p.user?.login },
+    head: { ref: p.head?.ref, sha: p.head?.sha }, base: { ref: p.base?.ref }, user: { login: p.user?.login },
   };
 }
 
@@ -79,15 +79,17 @@ export function ticketOfPull(p) {
 
 /**
  * Where a ticket stands. Mirrors the control room's columns:
- * done, dropped, working, review (PR waiting on you), logged (local work), codex (handed to Codex cloud),
+ * live (published to production), done, dropped, working, review (PR waiting on you),
+ * staging (approved, on staging, not published yet), logged (local work), codex (handed to Codex cloud),
  * question, failed, queued.
  */
 export function statusOf(issue, pulls = []) {
   const l = labelNames(issue);
-  if (issue.state === 'closed') return issue.state_reason === 'not_planned' ? 'dropped' : 'done';
+  if (issue.state === 'closed') return issue.state_reason === 'not_planned' ? 'dropped' : l.includes('live') ? 'live' : 'done';
   if (l.includes('working')) return 'working';
   const pr = pulls.find((p) => p.state !== 'closed' && ticketOfPull(p) === issue.number);
   if (pr) return 'review';
+  if (l.includes('on-staging')) return 'staging';
   if (l.includes('logged')) return 'logged';
   if (l.includes('codex-cloud')) return 'codex';
   if (l.includes('agent-failed')) return 'failed';

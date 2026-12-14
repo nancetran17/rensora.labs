@@ -59,5 +59,10 @@
     "AGENTS.md",
     "CLAUDE.md",
     "package.json"
-  ]
+  ],
+  "sites": {
+    "production": "https://rensoralabs.com",
+    "staging": "https://staging.rensoralabs.com",
+    "control": "https://control.rensoralabs.com"
+  }
 }

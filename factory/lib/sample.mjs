@@ -70,7 +70,9 @@ function sampleTickets(t) {
     [51, 'ui', 'claude', 'Make overdue tasks orange on the bed cards', 'review', 3, 3],
     [52, 'ui', 'codex', 'Show a small vitals sparkline when you hover a room', 'working', 1, 1],
     [53, 'ui', 'claude', 'Bigger room numbers; nurses read them from across the hall', 'queued', 0.2, 0],
-    [48, 'ui', 'codex', 'Move the shift clock to the top right', 'done', 26, 4],
+    [48, 'ui', 'codex', 'Move the shift clock to the top right', 'live', 26, 4],
+    [50, 'agents', 'claude', 'Batch med-pass tasks by station', 'staging', 9, 3],
+    [47, 'ui', 'claude', 'Room drawer shows the last 3 vitals', 'staging', 12, 2],
     [54, 'agents', 'claude', 'Stop paging twice for the same patient within 10 minutes', 'review', 5, 2],
     [55, 'agents', 'codex', 'Suggest who should take a new admit based on current load', 'question', 4, 2],
     [49, 'twin', 'claude', 'Track which beds are being cleaned (turnover state)', 'done', 30, 3],
@@ -85,10 +87,12 @@ function sampleTickets(t) {
     if (st === 'working') labels.push('working');
     if (st === 'question') labels.push('needs-answer');
     if (st === 'logged') labels.push('logged');
+    if (st === 'staging') labels.push('on-staging');
+    if (st === 'live') labels.push('live');
     tickets.push({
       number: n, title: `[${dept}] ${req}`, body: `### Department\n\n${dept}\n\n### Agent\n\n${agent}\n\n### Request\n\n${req}\n`,
-      state: st === 'done' ? 'closed' : 'open', state_reason: st === 'done' ? 'completed' : null, labels: labels.map((name) => ({ name })),
-      html_url: null, comments, created_at: iso(h + 1), updated_at: iso(h), closed_at: st === 'done' ? iso(h) : null, user: { login: 'nancetran17' },
+      state: st === 'done' || st === 'live' ? 'closed' : 'open', state_reason: st === 'done' || st === 'live' ? 'completed' : null, labels: labels.map((name) => ({ name })),
+      html_url: null, comments, created_at: iso(h + 1), updated_at: iso(h), closed_at: st === 'done' || st === 'live' ? iso(h) : null, user: { login: 'nancetran17' },
     });
     if (st === 'review') {
       pulls.push({
@@ -98,14 +102,15 @@ function sampleTickets(t) {
           agents: 'Repeat pages for the same patient inside 10 minutes fold into the first alert; recall unchanged, alert precision up.',
           simulation: 'Day shift now writes 6 to 9 discharge orders between 10:00 and 12:00, seeded, so the rush is the same every run.',
         }[dept]}\n`,
-        labels: ['needs-review', `station:${dept}`, `agent:${agent}`].map((name) => ({ name })), head: { ref: `agent/${agent}/${dept}/ticket-${n}`, sha: 'sample' }, user: { login: 'github-actions[bot]' },
+        labels: ['needs-review', `station:${dept}`, `agent:${agent}`].map((name) => ({ name })), head: { ref: `agent/${agent}/${dept}/ticket-${n}`, sha: 'sample' }, base: { ref: 'staging' }, user: { login: 'github-actions[bot]' },
       });
     }
   }
   pulls.push({
     number: 59, title: '[codex] improve agents (+3.2)', state: 'open', draft: false, merged_at: null, html_url: null, created_at: iso(8), updated_at: iso(8),
     body: "Automated improvement attempt by **codex** on the **agents** station.\n\n**Agent's note:**\n\n> Weigh respiratory rate with SpO2 before raising a rapid-assessment task.\n",
-    labels: ['needs-review', 'station:agents', 'agent:codex'].map((name) => ({ name })), head: { ref: 'agent/codex/agents/789', sha: 'sample' }, user: { login: 'github-actions[bot]' },
+    labels: ['needs-review', 'station:agents', 'agent:codex'].map((name) => ({ name })), head: { ref: 'agent/codex/agents/789', sha: 'sample' }, base: { ref: 'staging' }, user: { login: 'github-actions[bot]' },
   });
-  return { tickets, pulls, previews: [61] };
+  const release = { ahead: 2, behind: 0, commits: [{ sha: 'a1', message: '[agents] Batch med-pass tasks by station (#58)' }, { sha: 'b2', message: '[ui] Room drawer shows the last 3 vitals (#57)' }] };
+  return { tickets, pulls, previews: [61], release };
 }
