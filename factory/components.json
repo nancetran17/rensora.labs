@@ -42,6 +42,7 @@
     }
   ],
   "gate": {
+    "autoMerge": false,
     "minImprovement": 0.1,
     "scoreTolerance": 0.25,
     "metricTolerance": 0.02

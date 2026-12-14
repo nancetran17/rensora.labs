@@ -1,0 +1,70 @@
+# PR intake: work done outside the factory (Codex cloud, Codex CLI, Claude Code on your laptop) still
+# shows up as a ticket under its department and waits in your review queue.
+#   PR already says "Closes #<n>"  -> labels it for review and links it to that ticket
+#   PR has no ticket              -> creates one (department = the component folder it changes)
+# Runs with the base branch's code only (pull_request_target); the PR's code is never checked out or run.
+name: PR intake
+on:
+  pull_request_target:
+    types: [opened, reopened, ready_for_review]
+
+permissions:
+  contents: read
+  issues: write
+  pull-requests: write
+
+jobs:
+  intake:
+    # same-repo branches only (people with write access); factory branches already have tickets
+    if: github.event.pull_request.head.repo.full_name == github.repository && !startsWith(github.head_ref, 'agent/')
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      PR: ${{ github.event.pull_request.number }}
+      HEAD_REF: ${{ github.head_ref }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Link or create the ticket
+        run: |
+          set -uo pipefail
+          mkdir -p out
+          gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" > out/pr.json
+          gh api "repos/$GITHUB_REPOSITORY/pulls/$PR/files?per_page=100" --jq '.[].filename' > out/files.txt
+          node --input-type=module -e "
+            import { readFileSync } from 'node:fs';
+            import { ticketOfPull } from './factory/lib/tickets.mjs';
+            import { componentIds } from './factory/lib/registry.mjs';
+            const pr = JSON.parse(readFileSync('out/pr.json', 'utf8'));
+            const count = {};
+            for (const f of readFileSync('out/files.txt', 'utf8').split('\n')) {
+              const m = /^components\/([^/]+)\//.exec(f);
+              if (m && componentIds.includes(m[1])) count[m[1]] = (count[m[1]] || 0) + 1;
+            }
+            const dept = Object.entries(count).sort((a, b) => b[1] - a[1])[0]?.[0] || '';
+            const ref = process.env.HEAD_REF;
+            const agent = ref.startsWith('codex') ? 'codex' : ref.startsWith('claude') ? 'claude-code' : 'human';
+            console.log('dept=' + dept);
+            console.log('agent=' + agent);
+            console.log('ticket=' + (ticketOfPull(pr) || ''));
+          " > out/vars.txt
+          cat out/vars.txt
+          set -a; . out/vars.txt; set +a
+          if [ -z "$dept" ]; then echo "No component changed; not a department ticket."; exit 0; fi
+          if [ -z "$ticket" ]; then
+            TITLE=$(node -p "require('./out/pr.json').title")
+            node -e "
+              const p = require('./out/pr.json');
+              const req = (p.title + '\n\n' + (p.body || '')).trim().slice(0, 3000);
+              const e = process.env;
+              process.stdout.write('### Department\n\n' + e.dept + '\n\n### Agent\n\n' + e.agent + '\n\n### Request\n\n' + req + '\n\n_Opened as PR #' + e.PR + ' from \x60' + e.HEAD_REF + '\x60. Reply on this ticket for follow-ups._\n');
+            " > out/body.md
+            labels=(-f "labels[]=ticket" -f "labels[]=station:$dept" -f "labels[]=agent:$agent")
+            # Codex tickets go back to Codex cloud on follow-ups; everything else was done by hand locally
+            if [ "$agent" = codex ]; then labels+=(-f "labels[]=codex-cloud"); else labels+=(-f "labels[]=logged"); fi
+            ticket=$(gh api "repos/$GITHUB_REPOSITORY/issues" -f title="[$dept] $TITLE" -F body=@out/body.md "${labels[@]}" --jq .number)
+            ticket=$ticket node -e "process.stdout.write((require('./out/pr.json').body || '') + '\n\nCloses #' + process.env.ticket + '\n')" > out/pr-body.md
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/pulls/$PR" -F body=@out/pr-body.md >/dev/null
+            echo "created ticket #$ticket"
+          fi
+          gh api "repos/$GITHUB_REPOSITORY/issues/$PR/labels" -f "labels[]=needs-review" -f "labels[]=station:$dept" -f "labels[]=agent:$agent" >/dev/null
+          gh api -X DELETE "repos/$GITHUB_REPOSITORY/issues/$ticket/labels/codex-cloud" >/dev/null 2>&1 || true

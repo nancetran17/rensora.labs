@@ -84,9 +84,26 @@ target design is at `/prototype/`.
 - **New DRI:** change `dri` in `factory/components.json` and their line in `.github/CODEOWNERS`. The dashboard shows it on their station's tile.
 - **New agent** (e.g. Gemini): add a step to `.github/workflows/agents.yml` that edits the working tree from `out/prompt.md`, and list it in each station's `agents`.
 
+## Tickets and the review queue
+
+Every request is a ticket in a department (simulation, twin, agents, ui). Make one from the control room
+(**＋ New ticket**), from GitHub (Issues → New → Ticket), or from a terminal (`npm run ticket -- new ui "..."`).
+The agent works it on `agent/<agent>/<dept>/ticket-<n>` and opens a PR labeled `needs-review`. Nothing merges on its
+own (`gate.autoMerge` is `false` in `factory/components.json`). In the control room you **Preview** it (ui changes get
+a live copy at `/previews/pr-<n>/`), **Approve & go live**, **Send back** with the next prompt, or **Discard**.
+Work done outside (Codex cloud, Codex CLI, Claude Code) becomes a ticket automatically when its PR opens.
+
+To act from the control room, click **Connect GitHub** and paste a fine-grained token limited to this repo
+(Contents, Issues, Pull requests: read and write). It stays in your browser.
+
 ## One-time setup (repo admin)
 
-1. **Secrets** (Settings → Secrets and variables → Actions): `ANTHROPIC_API_KEY` (or `CLAUDE_CODE_OAUTH_TOKEN` from `claude setup-token`), and `OPENAI_API_KEY` for Codex. Agents without a key are skipped.
+1. **Secrets** (Settings → Secrets and variables → Actions). Subscriptions work, no API credits needed:
+   - **Claude** (Pro/Max): run `claude setup-token`, save it as `CLAUDE_CODE_OAUTH_TOKEN`. (Or a paid `ANTHROPIC_API_KEY`.)
+   - **Codex** (ChatGPT Plus/Pro): leave `OPENAI_API_KEY` unset. Codex tickets then go to **Codex cloud**: the ticket
+     posts a ready-to-paste prompt, and the PR Codex opens comes back to the ticket and the review queue
+     (`pr-intake.yml`). OpenAI says not to put ChatGPT sign-in files in CI for public repos, so the factory doesn't.
+     With a paid `OPENAI_API_KEY`, Codex runs inside Actions like Claude does.
 2. **Let workflows open PRs**: Settings → Actions → General → Workflow permissions → "Read and write" and tick "Allow GitHub Actions to create and approve pull requests".
 3. **Pages**: Settings → Pages → Source: **GitHub Actions**.
 4. **Claude GitHub app** (for `@claude`): https://github.com/apps/claude. **Codex** `@codex` reviews: connect the repo in Codex cloud settings.

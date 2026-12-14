@@ -84,6 +84,8 @@
   .dec.needs-human::before { content: "●"; color: var(--warning); }
   .dec.reject::before { content: "✕"; color: var(--critical); font-weight: 700; }
   .dec.error::before { content: "!"; color: var(--critical); font-weight: 700; }
+  .dec.review::before { content: "●"; color: var(--link); }
+  .dec.question::before { content: "?"; color: var(--warning); font-weight: 700; }
   .feed { display: grid; gap: 0; }
   .item { display: grid; grid-template-columns: 86px 1fr auto; gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--border); }
   .item:last-child { border-bottom: 0; }
@@ -114,6 +116,54 @@
   label { display: block; font-size: 12px; color: var(--text-secondary); margin: 10px 0 4px; }
   select, textarea, input { width: 100%; font: inherit; color: inherit; background: var(--surface-2); border: 1px solid var(--border); border-radius: 6px; padding: 7px 9px; }
   textarea { min-height: 110px; resize: vertical; }
+
+  /* work desk: review queue + departments */
+  .toast { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); background: var(--surface-3); border: 1px solid var(--border); border-radius: 8px; padding: 9px 14px; font-size: 13px; display: none; z-index: 20; max-width: 90vw; }
+  .conn { font-size: 12px; color: var(--text-secondary); display: inline-flex; align-items: center; gap: 6px; }
+  .conn .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--text-secondary); }
+  .conn.live .dot { background: var(--good); }
+  .rq { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 12px; }
+  .rcard { background: var(--surface-2); border-radius: 10px; border-left: 3px solid var(--c); padding: 12px 14px; display: grid; gap: 6px; }
+  .rcard .rtop { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: 12px; }
+  .rcard .rtitle { font-weight: 600; }
+  .rcard .rnote { color: var(--text-secondary); font-size: 12.5px; white-space: pre-line; max-height: 5.5em; overflow: hidden; }
+  .ractions { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 4px; }
+  .ractions button, .ractions a.btn { font-size: 12.5px; padding: 4px 10px; }
+  button.ok { background: #145c25; border-color: #1d7a33; }
+  button.ghost { background: transparent; }
+  button[disabled] { opacity: .5; cursor: default; }
+  .depts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+  @media (max-width: 1100px) { .depts { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (max-width: 640px) { .depts { grid-template-columns: 1fr; } }
+  .dept { background: var(--surface-2); border-radius: 10px; border-top: 3px solid var(--c); padding: 10px 10px 12px; display: grid; gap: 6px; align-content: start; }
+  .dept .dh { display: flex; align-items: center; gap: 8px; padding: 0 2px 4px; }
+  .dept .dh b { font-size: 15px; }
+  .dept .dh .add { margin-left: auto; font-size: 12px; padding: 2px 8px; }
+  .tk { background: var(--surface-3); border-radius: 7px; padding: 7px 9px; cursor: pointer; display: grid; gap: 3px; border: 1px solid transparent; text-align: left; width: 100%; }
+  .tk:hover { border-color: var(--text-secondary); }
+  .tk .tt { font-size: 13px; line-height: 1.3; }
+  .tk .tm { display: flex; gap: 6px; align-items: center; font-size: 11.5px; color: var(--text-secondary); flex-wrap: wrap; }
+  .st { display: inline-flex; align-items: center; gap: 4px; padding: 0 7px; border-radius: 99px; font-size: 11px; background: var(--surface-1); color: var(--text-primary); white-space: nowrap; }
+  .st::before { content: "●"; font-size: 9px; }
+  .st.review::before { color: var(--warning); } .st.working::before { color: var(--link); } .st.queued::before { color: var(--text-secondary); }
+  .st.question::before { content: "?"; color: var(--warning); font-weight: 700; } .st.failed::before { content: "!"; color: var(--critical); font-weight: 700; }
+  .st.codex::before { color: var(--series-2); } .st.logged::before, .st.done::before { content: "✓"; color: var(--good); } .st.dropped::before { content: "✕"; color: var(--text-secondary); }
+  .st.working::before { animation: pulse 1.4s ease-in-out infinite; }
+  @keyframes pulse { 50% { opacity: .25; } }
+  .dempty { color: var(--text-secondary); font-size: 12px; padding: 4px 2px; }
+  .toggle { font-size: 12px; color: var(--text-secondary); display: inline-flex; gap: 5px; align-items: center; margin: 0 0 0 10px; font-weight: 400; }
+  .toggle input { width: auto; }
+  dialog.drawer { margin: 0 0 0 auto; height: 100vh; max-height: 100vh; width: min(560px, 96vw); border-radius: 0; border-width: 0 0 0 1px; padding: 0; }
+  .drawer .dhd { position: sticky; top: 0; background: var(--surface-1); border-bottom: 1px solid var(--border); padding: 14px 18px; display: grid; gap: 6px; z-index: 1; }
+  .drawer .dbd { padding: 14px 18px 120px; display: grid; gap: 14px; }
+  .drawer .req { background: var(--surface-2); border-radius: 8px; padding: 10px 12px; white-space: pre-wrap; }
+  .convo { display: grid; gap: 8px; }
+  .msg { background: var(--surface-2); border-radius: 8px; padding: 8px 10px; font-size: 13px; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .msg.bot { background: transparent; border: 1px solid var(--border); }
+  .msg .who { font-size: 11.5px; color: var(--text-secondary); margin-bottom: 3px; white-space: normal; }
+  .next { position: sticky; bottom: 0; background: var(--surface-1); border-top: 1px solid var(--border); padding: 12px 18px; display: grid; gap: 8px; }
+  .next textarea { min-height: 70px; }
+  .kbd { font-size: 11px; color: var(--text-secondary); }
 </style>
 </head>
 <body>
@@ -121,12 +171,26 @@
   <h1>Rensora agent factory · control room</h1>
   <span class="meta" id="meta"></span>
   <span class="spacer"></span>
-  <button class="primary" id="fb-any">Give feedback</button>
+  <span class="conn" id="conn"><span class="dot"></span><span id="conn-t">not connected</span></span>
+  <button id="connect">Connect GitHub</button>
+  <button id="fb-any">Steer a station</button>
+  <button class="primary" id="new-ticket">＋ New ticket</button>
 </header>
 <div id="banner"></div>
 <main>
-  <section aria-labelledby="h-needs">
-    <h2 id="h-needs">Needs you</h2>
+  <section aria-labelledby="h-review">
+    <h2 id="h-review">Review queue <span class="sub" id="review-sub">· agents' finished work. Nothing goes live until you approve it.</span></h2>
+    <div class="rq" id="review"></div>
+  </section>
+
+  <section aria-labelledby="h-depts">
+    <h2 id="h-depts">Departments <span class="sub">· every request is a ticket. Click one to see what happened and type the next prompt.</span>
+      <label class="toggle"><input type="checkbox" id="show-done"> show done</label></h2>
+    <div class="depts" id="depts"></div>
+  </section>
+
+  <section aria-labelledby="h-needs" id="needs-sec">
+    <h2 id="h-needs">Also needs you</h2>
     <div class="needs" id="needs"></div>
   </section>
 
@@ -183,6 +247,50 @@
   </form>
 </dialog>
 
+
+<dialog id="t-dialog">
+  <form method="dialog" id="t-form">
+    <h2 style="margin-top:0">New ticket</h2>
+    <div class="sub" id="t-mode"></div>
+    <label for="t-dept">Department</label>
+    <select id="t-dept"></select>
+    <label for="t-agent">Agent</label>
+    <select id="t-agent"><option value="claude">claude (runs on GitHub, your Claude plan)</option><option value="codex">codex (Codex cloud, your ChatGPT plan)</option></select>
+    <label for="t-text">What should change?</label>
+    <textarea id="t-text" placeholder="e.g. Make overdue tasks orange on the bed cards"></textarea>
+    <div class="row" style="justify-content:flex-end;margin-top:14px">
+      <button value="cancel" formnovalidate>Cancel</button>
+      <button class="primary" id="t-go" value="go">Create ticket</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="c-dialog">
+  <form method="dialog" id="c-form">
+    <h2 style="margin-top:0">Connect GitHub</h2>
+    <div class="sub">Lets this page create tickets, send follow-ups, and approve or discard work for you. The key stays in this browser and only talks to GitHub.</div>
+    <ol class="sub" style="padding-left:18px;margin:10px 0">
+      <li><a id="c-make" target="_blank" rel="noopener">Make a key on GitHub</a> (fine-grained token).</li>
+      <li>Repository access: <b>Only select repositories</b> → <b id="c-repo"></b>.</li>
+      <li>Permissions: <b>Contents</b>, <b>Issues</b>, <b>Pull requests</b> → Read and write. Expiry 90 days is fine.</li>
+      <li>Generate, copy, paste it here.</li>
+    </ol>
+    <label for="c-token">Token</label>
+    <input id="c-token" type="password" autocomplete="off" placeholder="github_pat_…">
+    <label class="toggle" style="margin:10px 0 0"><input type="checkbox" id="c-remember"> Remember on this computer (otherwise it's forgotten when you close the tab)</label>
+    <div class="row" style="justify-content:space-between;margin-top:14px">
+      <button value="cancel" id="c-forget" class="ghost">Disconnect</button>
+      <span class="row"><button value="cancel">Cancel</button><button class="primary" id="c-save" value="save">Connect</button></span>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="d-dialog" class="drawer" aria-labelledby="d-title"></dialog>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+/*__TICKET_LIB__*/
+</script>
 <script>
 const DATA = /*__FACTORY_DATA__*/null || { components: [], history: [], feedback: [], openPRs: [] };
 const COLORS = ['var(--series-1)', 'var(--series-2)', 'var(--series-3)', 'var(--series-4)'];
@@ -203,12 +311,12 @@ const link = (url, text) => (url ? `<a href="${esc(url)}" target="_blank" rel="n
 let selected = comps[0]?.id;
 
 document.getElementById('meta').textContent = `${DATA.repo || ''} · updated ${DATA.generatedAt ? fmtTime(DATA.generatedAt) : 'never'}`;
-if (DATA.sample) document.getElementById('banner').innerHTML = '<div class="banner"><b>Sample data.</b> This preview is filled with made-up agent runs so you can see how the control room reads. It switches to real data once the Agents workflow starts running.</div>';
+if (DATA.sample) document.getElementById('banner').innerHTML = '<div class="banner"><b>Sample data.</b> This preview is filled with made-up tickets and agent runs so you can see how the control room reads. Buttons here don\'t send anything.</div>';
 
 // ---------- needs you
 function needs() {
   const items = [];
-  for (const p of openPRs) items.push(`<div class="need"><span class="ico pr" aria-hidden="true">●</span><div><div class="t">${link(p.url, `PR #${p.number}`)} waiting for your review</div><div class="sub">${esc(p.title)} · ${ago(p.createdAt)}</div></div></div>`);
+  for (const p of PULLS.filter((x) => x.state === 'open' && hasLabel(x, 'needs-human') && !hasLabel(x, 'needs-review'))) items.push(`<div class="need"><span class="ico pr" aria-hidden="true">●</span><div><div class="t">${link(p.html_url, `PR #${p.number}`)} touches the exam or factory</div><div class="sub">${esc(p.title)} · ${ago(p.created_at)}</div></div></div>`);
   for (const c of comps) {
     const s = latest?.scores?.[c.id];
     if (s?.guardFailed) items.push(`<div class="need"><span class="ico bad" aria-hidden="true">✕</span><div><div class="t">${esc(c.id)} broke a guard on main</div><div class="sub">Contract or determinism failed. Score shows 0 until fixed.</div></div></div>`);
@@ -219,7 +327,8 @@ function needs() {
   for (const f of feedback.filter((x) => x.kind === 'Raise the bar')) items.push(`<div class="need"><span class="ico fb" aria-hidden="true">↑</span><div><div class="t">${link(f.url, `#${f.number}`)} raise the bar on ${esc(f.station)}</div><div class="sub">Agents can't change scorecards. This one is yours (or the DRI's).</div></div></div>`);
   const openFb = feedback.filter((x) => x.kind !== 'Raise the bar');
   if (openFb.length) items.push(`<div class="need"><span class="ico fb" aria-hidden="true">✎</span><div><div class="t">${openFb.length} feedback item${openFb.length > 1 ? 's' : ''} steering agents</div><div class="sub">${openFb.map((f) => `${esc(f.station)}: ${esc(f.title.replace(/^\[feedback\]\s*/i, ''))}`).join(' · ')}</div></div></div>`);
-  document.getElementById('needs').innerHTML = items.length ? items.join('') : '<div class="allclear">✓ Nothing waiting on you. Agents are working inside their lanes.</div>';
+  document.getElementById('needs').innerHTML = items.join('');
+  document.getElementById('needs-sec').hidden = !items.length;
 }
 
 // ---------- assembly line
@@ -239,7 +348,7 @@ function stationCard(c) {
     const mine = attempts.filter((r) => r.agent === a && r.component === c.id);
     const last = mine[mine.length - 1];
     const wins = mine.filter((r) => r.decision === 'auto-merge').length;
-    return `<div class="agent"><b>${esc(a)}</b>${last ? `<span class="dec ${esc(last.decision)}" title="last attempt">${last.decision === 'auto-merge' ? signed(last.delta) : last.decision === 'reject' ? 'rejected' : last.decision === 'error' ? 'failed to run' : 'needs you'}</span><span class="sub" title="merged / tries">${wins}/${mine.length}</span><span class="when">${ago(last.ts)}</span>` : '<span class="sub">no runs yet</span>'}</div>`;
+    return `<div class="agent"><b>${esc(a)}</b>${last ? `<span class="dec ${esc(last.decision)}" title="last attempt">${last.decision === 'auto-merge' ? signed(last.delta) : last.decision === 'reject' ? 'rejected' : last.decision === 'error' ? 'failed to run' : last.decision === 'question' ? 'asked you' : last.decision === 'review' ? 'in review' : 'needs you'}</span><span class="sub" title="merged / tries">${wins}/${mine.length}</span><span class="when">${ago(last.ts)}</span>` : '<span class="sub">no runs yet</span>'}</div>`;
   }).join('');
   const fbCount = feedback.filter((f) => f.station === c.id).length;
   return `<div class="station" role="button" tabindex="0" aria-pressed="${c.id === selected}" data-id="${c.id}" style="--c:${colorOf[c.id]}">
@@ -306,14 +415,14 @@ function feed() {
 function leaderboard() {
   const by = {};
   for (const r of attempts) {
-    if (r.decision === 'error') continue; // couldn't run (billing, auth): not a real try
+    if (r.decision === 'error' || r.decision === 'question') continue; // couldn't run / asked a question: not a real try
     const a = (by[r.agent || 'unknown'] ||= { tries: 0, merged: 0, human: 0, rejected: 0, points: 0 });
     a.tries++;
-    if (r.decision === 'auto-merge') { a.merged++; a.points += r.delta || 0; } else if (r.decision === 'needs-human') a.human++; else a.rejected++;
+    if (r.decision === 'auto-merge') { a.merged++; a.points += r.delta || 0; } else if (r.decision === 'needs-human' || r.decision === 'review') a.human++; else a.rejected++;
   }
   const rows = Object.entries(by).sort((a, b) => b[1].points - a[1].points);
   document.getElementById('leaderboard').innerHTML = rows.length ? `<table>
-    <thead><tr><th>Agent</th><th class="num">Tries</th><th class="num">Merged</th><th class="num">Needs you</th><th class="num">Win rate</th><th class="num">Points</th></tr></thead>
+    <thead><tr><th>Agent</th><th class="num">Tries</th><th class="num">Merged</th><th class="num">Sent to you</th><th class="num">Win rate</th><th class="num">Points</th></tr></thead>
     <tbody>${rows.map(([n, a]) => `<tr><td><b>${esc(n)}</b></td><td class="num">${a.tries}</td><td class="num">${a.merged}</td><td class="num">${a.human}</td><td class="num">${Math.round((100 * a.merged) / a.tries)}%</td><td class="num">${signed(a.points)}</td></tr>`).join('')}</tbody></table>
     <div class="sub" style="margin-top:8px">Points = score gained on main from that agent's merged changes.</div>`
     : '<div class="empty">Appears after the first agent run.</div>';
@@ -396,8 +505,341 @@ document.getElementById('fb-form').addEventListener('input', fbUrl);
 document.getElementById('fb-form').addEventListener('change', fbUrl);
 document.getElementById('fb-go').addEventListener('click', () => setTimeout(() => dlg.close(), 0));
 
-function render() { needs(); line(); feed(); leaderboard(); station(); chart(); }
+
+// =====================================================================
+// Work desk: tickets per department, the review queue, and follow-ups.
+// Reads GitHub's own issue/PR shapes, so the same code runs on baked-in data and live refreshes.
+// =====================================================================
+let TICKETS = DATA.tickets || [];
+let PULLS = DATA.pulls || [];
+const PREVIEWS = new Map((DATA.previews || []).map((n) => [n, true]));
+const API = 'https://api.github.com';
+const hasLabel = (x, n) => (x.labels || []).some((l) => (typeof l === 'string' ? l : l.name) === n);
+const labelVal = (x, k) => { const l = (x.labels || []).map((y) => (typeof y === 'string' ? y : y.name)).find((y) => y.startsWith(k + ':')); return l ? l.slice(k.length + 1) : null; };
+const agentName = (x) => labelVal(x, 'agent') || (typeof agentOf === 'function' ? agentOf(x) : 'agent');
+const cleanTitle = (t) => String(t || '').replace(/^\[[^\]]+\]\s*/, '');
+const STATUS = {
+  review: 'Ready for review', question: 'Agent asked you', failed: "Couldn't run", working: 'Working',
+  codex: 'In Codex cloud', queued: 'Queued', logged: 'Logged · done locally', done: 'Done', dropped: 'Dropped',
+};
+const ORDER = ['review', 'question', 'failed', 'working', 'codex', 'queued', 'logged', 'done', 'dropped'];
+const tokenKey = 'rensora-control-room-token';
+const auth = {
+  get token() { return sessionStorage.getItem(tokenKey) || localStorage.getItem(tokenKey) || ''; },
+  set(t, remember) { sessionStorage.removeItem(tokenKey); localStorage.removeItem(tokenKey); if (t) (remember ? localStorage : sessionStorage).setItem(tokenKey, t); },
+  login: null,
+};
+let lastSync = null;
+
+function toast(msg, ms = 4500) {
+  const el = document.getElementById('toast');
+  el.textContent = msg; el.style.display = 'block';
+  clearTimeout(toast.t); toast.t = setTimeout(() => (el.style.display = 'none'), ms);
+}
+async function api(path, { method = 'GET', body } = {}) {
+  const headers = { Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' };
+  if (auth.token) headers.Authorization = `Bearer ${auth.token}`;
+  if (body) headers['Content-Type'] = 'application/json';
+  const res = await fetch(API + path, { method, headers, body: body ? JSON.stringify(body) : undefined });
+  if (!res.ok) {
+    let msg = res.statusText;
+    try { msg = (await res.json()).message || msg; } catch {}
+    throw new Error(`GitHub said ${res.status}: ${msg}`);
+  }
+  return res.status === 204 ? null : res.json();
+}
+const canWrite = () => !!auth.token && !DATA.sample;
+const repoApi = (p) => `/repos/${DATA.repo}${p}`;
+
+function ticketPull(t) { return PULLS.find((p) => p.state === 'open' && ticketOfPull(p) === t.number); }
+function pullTicket(p) { const n = ticketOfPull(p); return n ? TICKETS.find((t) => t.number === n) : null; }
+function noteOf(p) {
+  const m = /\*\*Agent's note:\*\*\s*\n+([\s\S]*?)(?:\n\s*\n(?!>)|$)/.exec(p.body || '');
+  return m ? m[1].split('\n').map((l) => l.replace(/^>\s?/, '')).join('\n').trim() : '';
+}
+function deltaOf(p) {
+  const r = [...attempts].reverse().find((x) => x.pr === p.number && x.delta !== null && x.delta !== undefined && x.delta !== '');
+  return r ? +r.delta : null;
+}
+function prDept(p) { return labelVal(p, 'station') || (pullTicket(p) && deptOf(pullTicket(p))) || (/^agent\/[^/]+\/([^/]+)/.exec(p.head?.ref || '') || [])[1] || ''; }
+function previewUrl(p) { return PREVIEWS.get(p.number) ? `./previews/pr-${p.number}/` : null; }
+async function checkPreviews() {
+  if (DATA.sample || !/^https?:/.test(location.protocol)) return;
+  for (const p of reviewQueue()) {
+    if (PREVIEWS.get(p.number) || prDept(p) !== 'ui') continue;
+    try { const r = await fetch(`./previews/pr-${p.number}/index.html`, { method: 'HEAD', cache: 'no-store' }); PREVIEWS.set(p.number, r.ok); } catch {}
+  }
+}
+
+// ---------- review queue
+function reviewQueue() { return PULLS.filter((p) => p.state === 'open' && !p.draft && hasLabel(p, 'needs-review')).sort((a, b) => a.created_at.localeCompare(b.created_at)); }
+function reviewCard(p, { inDrawer = false } = {}) {
+  const d = prDept(p), t = pullTicket(p), delta = deltaOf(p), pv = previewUrl(p);
+  const files = p.html_url ? `${p.html_url}/files` : null;
+  return `<div class="rcard" style="--c:${colorOf[d] || 'var(--text-secondary)'}" data-pr="${p.number}">
+    <div class="rtop"><span><i class="sw" style="background:${colorOf[d] || 'var(--text-secondary)'}"></i><b>${esc(d || 'general')}</b></span>
+      <span class="pill">${esc(agentName(p))}</span>
+      <span class="sub">${t ? `ticket #${t.number}` : 'background improvement'} · PR #${p.number} · ${ago(p.updated_at || p.created_at)}</span>
+      ${delta !== null ? `<span class="${delta > 0 ? 'up' : delta < 0 ? 'down' : 'flat'}" title="station score change">${signed(delta)}</span>` : ''}</div>
+    <div class="rtitle">${esc(cleanTitle(t ? t.title : p.title))}</div>
+    ${noteOf(p) ? `<div class="rnote">${esc(noteOf(p))}</div>` : ''}
+    <div class="ractions">
+      ${pv ? `<a class="btn" href="${pv}" target="_blank" rel="noopener">Preview ↗</a>` : d === 'ui' ? '<span class="sub" title="Built by the Scoreboard workflow">preview building…</span>' : ''}
+      ${files ? `<a class="btn" href="${esc(files)}" target="_blank" rel="noopener">See changes ↗</a>` : ''}
+      <button class="ok" data-act="approve" data-pr="${p.number}">Approve &amp; go live</button>
+      ${t && !inDrawer ? `<button data-act="open" data-t="${t.number}">Send back…</button>` : ''}
+      <button class="ghost" data-act="discard" data-pr="${p.number}">Discard</button>
+    </div></div>`;
+}
+function renderReview() {
+  const q = reviewQueue();
+  document.getElementById('review-sub').textContent = `· ${q.length ? `${q.length} waiting, oldest first.` : ''} Agents' finished work. Nothing goes live until you approve it.`;
+  document.getElementById('review').innerHTML = q.length ? q.map((p) => reviewCard(p)).join('')
+    : '<div class="empty">Nothing waiting. New results land here as agents finish their tickets.</div>';
+}
+
+// ---------- departments board
+function renderDepts() {
+  const showDone = document.getElementById('show-done').checked;
+  document.getElementById('depts').innerHTML = comps.map((c) => {
+    const mine = TICKETS.filter((t) => deptOf(t) === c.id).map((t) => ({ t, st: statusOf(t, PULLS) }));
+    const count = (st) => mine.filter((x) => x.st === st).length;
+    const visible = mine.filter((x) => showDone || !['done', 'dropped', 'logged'].includes(x.st) || (DATA.sample ? now : Date.now()) - Date.parse(x.t.closed_at || x.t.updated_at) < 864e5)
+      .sort((a, b) => ORDER.indexOf(a.st) - ORDER.indexOf(b.st) || b.t.updated_at.localeCompare(a.t.updated_at));
+    const summary = [['review', 'to review'], ['working', 'working'], ['queued', 'queued']].map(([k, w]) => (count(k) ? `${count(k)} ${w}` : '')).filter(Boolean).join(' · ');
+    return `<div class="dept" style="--c:${colorOf[c.id]}">
+      <div class="dh"><b>${esc(c.id)}</b><span class="sub">${summary || `${mine.length} tickets`}</span><button class="add" data-act="new" data-dept="${c.id}" title="New ${esc(c.id)} ticket">＋</button></div>
+      ${visible.length ? visible.map(({ t, st }) => `<button class="tk" data-act="open" data-t="${t.number}">
+        <span class="tt">${esc(cleanTitle(t.title))}</span>
+        <span class="tm"><span class="st ${st}">${STATUS[st]}</span>#${t.number} · ${esc(agentName(t))} · ${ago(t.updated_at)}</span></button>`).join('')
+        : `<div class="dempty">No open tickets.${mine.length ? ' Tick “show done” for history.' : ''}</div>`}
+    </div>`;
+  }).join('');
+}
+
+// ---------- ticket drawer: what happened + the next prompt
+const drawer = document.getElementById('d-dialog');
+let openTicket = null;
+const SAMPLE_CONVO = (t) => [
+  { user: { login: 'github-actions[bot]', type: 'Bot' }, created_at: t.created_at, body: `👷 **${agentName(t)}** picked this up.` },
+  { user: { login: 'github-actions[bot]', type: 'Bot' }, created_at: t.updated_at, body: '✅ Ready for your review. Approve or send back from the control room.' },
+];
+async function openDrawer(n) {
+  const t = TICKETS.find((x) => x.number === +n);
+  if (!t) return;
+  openTicket = t.number;
+  const st = statusOf(t, PULLS), p = ticketPull(t), d = deptOf(t);
+  const closed = t.state === 'closed' || st === 'logged';
+  const agent = agentName(t);
+  const nextAgent = agent === 'codex' ? 'codex' : 'claude';
+  drawer.innerHTML = `
+    <div class="dhd">
+      <div class="row" style="justify-content:space-between"><span class="sub">Ticket #${t.number} · <i class="sw" style="background:${colorOf[d]}"></i>${esc(d)} department</span><button id="d-close" aria-label="Close">✕</button></div>
+      <h2 id="d-title" style="margin:0;font-size:16px">${esc(cleanTitle(t.title))}</h2>
+      <div class="row"><span class="st ${st}">${STATUS[st]}</span><span class="pill">${esc(agent)}</span>${t.html_url ? link(t.html_url, 'Open on GitHub ↗') : ''}</div>
+    </div>
+    <div class="dbd">
+      <div><div class="sub" style="margin-bottom:4px">Request</div><div class="req">${esc(requestOf(t))}</div></div>
+      ${p ? `<div><div class="sub" style="margin-bottom:4px">Result waiting for you</div>${reviewCard(p, { inDrawer: true })}</div>` : ''}
+      <div><div class="sub" style="margin-bottom:4px">What happened</div><div class="convo" id="d-convo"><div class="empty">Loading…</div></div></div>
+    </div>
+    <form class="next" id="d-next">
+      <label for="d-text" style="margin:0">${closed ? `Next prompt <span class="sub">· starts a follow-up ticket in ${esc(d)}</span>` : `Next prompt <span class="sub">· ${esc(agent)} continues on the same work${p ? ' and updates the result above' : ''}</span>`}</label>
+      <textarea id="d-text" placeholder="${p ? 'e.g. Close, but make the orange softer and add the minutes overdue' : 'What should change next?'}"></textarea>
+      <div class="row" style="justify-content:space-between"><span class="kbd">⌘/Ctrl + Enter to send</span>
+        <span class="row">${closed ? `<select id="d-agent" style="width:auto"><option value="claude"${nextAgent === 'claude' ? ' selected' : ''}>claude</option><option value="codex"${nextAgent === 'codex' ? ' selected' : ''}>codex</option></select>` : ''}
+        <button class="primary" id="d-send">${closed ? 'Create follow-up ticket' : p ? 'Send back with this' : `Send to ${esc(agent)}`}</button></span></div>
+    </form>`;
+  if (!drawer.open) drawer.showModal();
+  document.getElementById('d-close').onclick = () => drawer.close();
+  const ta = document.getElementById('d-text');
+  ta.addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); document.getElementById('d-send').click(); } });
+  document.getElementById('d-next').onsubmit = async (e) => {
+    e.preventDefault();
+    const text = ta.value.trim();
+    if (!text) { ta.focus(); return; }
+    if (closed) await createTicket(d, document.getElementById('d-agent').value, text, t.number);
+    else await sendFollowUp(t, text);
+  };
+  ta.focus();
+  loadConvo(t);
+}
+async function loadConvo(t) {
+  const host = () => document.getElementById('d-convo');
+  let comments;
+  try { comments = DATA.sample ? SAMPLE_CONVO(t) : await api(repoApi(`/issues/${t.number}/comments?per_page=100`)); }
+  catch (e) { if (host()) host().innerHTML = `<div class="empty">Couldn't load the conversation (${esc(e.message)}). ${link(t.html_url, 'Open on GitHub')}</div>`; return; }
+  if (openTicket !== t.number || !host()) return;
+  host().innerHTML = comments.length ? comments.map((c) => {
+    const bot = c.user?.type === 'Bot' || /\[bot\]$/.test(c.user?.login || '') || (c.body || '').includes('<!-- factory');
+    const body = (c.body || '').replace(/<!--[\s\S]*?-->/g, '').replace(/\*\*([^*]+)\*\*/g, '$1').trim();
+    return `<div class="msg${bot ? ' bot' : ''}"><div class="who">${bot ? 'factory' : esc(c.user?.login)} · ${fmtTime(c.created_at)}</div>${esc(body)}</div>`;
+  }).join('') : '<div class="empty">Nothing yet. The agent comments here when it picks the ticket up.</div>';
+}
+
+// ---------- actions (need a connected GitHub key; otherwise fall back to GitHub pages)
+function needKey(fallbackUrl) {
+  if (DATA.sample) { toast('Sample data: nothing was sent. On the live page this goes to GitHub.'); return true; }
+  if (auth.token) return false;
+  if (fallbackUrl) { window.open(fallbackUrl, '_blank', 'noopener'); toast('Opened GitHub. Connect GitHub here to do this in one click.'); }
+  else openConnect();
+  return true;
+}
+async function createTicket(dept, agent, text, followUpOf) {
+  const title = `[${dept}] ${text.split('\n')[0].slice(0, 70)}`;
+  const req = followUpOf ? `${text}\n\n_Follow-up to #${followUpOf}._` : text;
+  const body = `### Department\n\n${dept}\n\n### Agent\n\n${agent}\n\n### Request\n\n${req}\n`;
+  const labels = ['ticket', `station:${dept}`, `agent:${agent}`];
+  const fallback = `${repoUrl}/issues/new?${new URLSearchParams({ template: 'ticket.yml', title, labels: labels.join(','), department: dept, agent, request: req })}`;
+  if (needKey(fallback)) return false;
+  try {
+    const t = await api(repoApi('/issues'), { method: 'POST', body: { title, body, labels } });
+    TICKETS = [t, ...TICKETS];
+    toast(`Ticket #${t.number} created in ${dept}. ${agent === 'codex' ? 'It will post a prompt to paste into Codex cloud.' : 'claude picks it up in about a minute.'}`);
+    renderWork();
+    openDrawer(t.number);
+    return true;
+  } catch (e) { toast(e.message, 8000); return false; }
+}
+async function sendFollowUp(t, text) {
+  if (needKey(t.html_url)) return;
+  const btn = document.getElementById('d-send'); btn.disabled = true;
+  try {
+    await api(repoApi(`/issues/${t.number}/comments`), { method: 'POST', body: { body: text } });
+    toast(`Sent to ${agentName(t)} on ticket #${t.number}. It shows “Working” once it starts.`);
+    document.getElementById('d-text').value = '';
+    loadConvo(t);
+    setTimeout(refresh, 4000);
+  } catch (e) { toast(e.message, 8000); }
+  btn.disabled = false;
+}
+const armed = new Map();
+function confirmTwice(btn, label) {
+  const k = btn.dataset.act + btn.dataset.pr;
+  if (armed.get(k) > Date.now()) { armed.delete(k); return true; }
+  armed.set(k, Date.now() + 4000);
+  const old = btn.textContent; btn.textContent = label;
+  setTimeout(() => { if (btn.isConnected) btn.textContent = old; }, 4000);
+  return false;
+}
+async function approve(btn) {
+  const p = PULLS.find((x) => x.number === +btn.dataset.pr);
+  if (!p || needKey(p.html_url)) return;
+  if (!confirmTwice(btn, 'Click again to merge')) return;
+  btn.disabled = true;
+  try {
+    await api(repoApi(`/pulls/${p.number}/merge`), { method: 'PUT', body: { merge_method: 'squash', commit_title: `${p.title} (#${p.number})` } });
+    p.state = 'closed';
+    const t = pullTicket(p); if (t) { t.state = 'closed'; t.state_reason = 'completed'; }
+    toast(`Approved. #${p.number} is merged and goes live on the next build (a few minutes).`);
+    renderWork(); if (drawer.open && t) openDrawer(t.number);
+    setTimeout(refresh, 5000);
+  } catch (e) { btn.disabled = false; toast(`${e.message}. If checks are still running, try again in a minute.`, 9000); }
+}
+async function discard(btn) {
+  const p = PULLS.find((x) => x.number === +btn.dataset.pr);
+  if (!p || needKey(p.html_url)) return;
+  if (!confirmTwice(btn, 'Click again to discard')) return;
+  btn.disabled = true;
+  try {
+    await api(repoApi(`/pulls/${p.number}`), { method: 'PATCH', body: { state: 'closed' } });
+    p.state = 'closed';
+    const t = pullTicket(p);
+    if (t) { await api(repoApi(`/issues/${t.number}`), { method: 'PATCH', body: { state: 'closed', state_reason: 'not_planned' } }); t.state = 'closed'; t.state_reason = 'not_planned'; }
+    toast(`Discarded #${p.number}${t ? ` and dropped ticket #${t.number}` : ''}.`);
+    renderWork(); if (drawer.open && t) openDrawer(t.number);
+  } catch (e) { btn.disabled = false; toast(e.message, 8000); }
+}
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-act]');
+  if (!b) return;
+  const act = b.dataset.act;
+  if (act === 'open') openDrawer(b.dataset.t);
+  else if (act === 'new') openNewTicket(b.dataset.dept);
+  else if (act === 'approve') approve(b);
+  else if (act === 'discard') discard(b);
+});
+
+// ---------- new ticket dialog
+const tdlg = document.getElementById('t-dialog');
+document.getElementById('t-dept').innerHTML = comps.map((c) => `<option>${esc(c.id)}</option>`).join('');
+function openNewTicket(dept) {
+  if (dept) document.getElementById('t-dept').value = dept;
+  document.getElementById('t-mode').textContent = canWrite() ? 'The agent starts right away and sends the result to your review queue.'
+    : DATA.sample ? 'Sample data: nothing will be sent.' : 'Opens a prefilled GitHub form. Connect GitHub to skip that step.';
+  document.getElementById('t-go').textContent = canWrite() || DATA.sample ? 'Create ticket' : 'Continue on GitHub';
+  tdlg.showModal();
+  document.getElementById('t-text').focus();
+}
+document.getElementById('new-ticket').onclick = () => openNewTicket(comps.some((c) => c.id === 'ui') ? 'ui' : selected);
+document.getElementById('t-form').addEventListener('submit', async (e) => {
+  if (e.submitter?.value !== 'go') return;
+  e.preventDefault();
+  const text = document.getElementById('t-text').value.trim();
+  if (!text) { document.getElementById('t-text').focus(); return; }
+  tdlg.close();
+  const ok = await createTicket(document.getElementById('t-dept').value, document.getElementById('t-agent').value, text);
+  if (ok) document.getElementById('t-text').value = '';
+});
+
+// ---------- connect dialog
+const cdlg = document.getElementById('c-dialog');
+const owner = (DATA.repo || '').split('/')[0];
+document.getElementById('c-repo').textContent = DATA.repo || '';
+document.getElementById('c-make').href = `https://github.com/settings/personal-access-tokens/new?${new URLSearchParams({
+  name: 'Rensora control room', description: 'Create tickets, send follow-ups, approve agent work from the control room.',
+  target_name: owner, expires_in: '90', contents: 'write', issues: 'write', pull_requests: 'write' })}`;
+function openConnect() { document.getElementById('c-token').value = ''; document.getElementById('c-remember').checked = !!localStorage.getItem(tokenKey); cdlg.showModal(); }
+document.getElementById('connect').onclick = openConnect;
+document.getElementById('c-forget').onclick = () => { auth.set(''); auth.login = null; showConn(); toast('Disconnected. The key was removed from this browser.'); };
+document.getElementById('c-form').addEventListener('submit', async (e) => {
+  if (e.submitter?.value !== 'save') return;
+  e.preventDefault();
+  const t = document.getElementById('c-token').value.trim();
+  if (!t) return;
+  auth.set(t, document.getElementById('c-remember').checked);
+  try {
+    const r = await api(repoApi(''));
+    if (!r.permissions?.push) throw new Error("That key can't write to this repo. Check repository access and permissions.");
+    cdlg.close(); await whoami(); toast(`Connected as @${auth.login}.`); refresh();
+  } catch (err) { auth.set(''); toast(err.message, 9000); }
+});
+async function whoami() { if (!auth.token || DATA.sample) return; try { auth.login = (await api('/user')).login; } catch { auth.login = null; } showConn(); }
+function showConn() {
+  const live = !!auth.token && !DATA.sample;
+  document.getElementById('conn').classList.toggle('live', live);
+  document.getElementById('conn-t').textContent = DATA.sample ? 'sample data' : live ? `@${auth.login || '…'} · live${lastSync ? ' · synced ' + new Date(lastSync).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : ''}` : 'read-only snapshot';
+  document.getElementById('connect').textContent = live ? 'GitHub key' : 'Connect GitHub';
+}
+
+// ---------- live refresh (every 20s with a key; every 3 min without, to stay under GitHub's anonymous limit)
+async function refresh() {
+  if (DATA.sample || !/^https?:/.test(location.protocol) && !auth.token) return;
+  if (document.hidden) return;
+  try {
+    const [issues, pulls] = await Promise.all([
+      api(repoApi('/issues?labels=ticket&state=all&sort=updated&per_page=100')),
+      api(repoApi('/pulls?state=open&per_page=100')),
+    ]);
+    TICKETS = issues.filter((i) => !i.pull_request);
+    PULLS = pulls;
+    lastSync = Date.now();
+    await checkPreviews();
+    renderWork(); showConn();
+  } catch (e) { console.warn('refresh failed', e.message); }
+}
+setInterval(refresh, 20000);
+let ticks = 0;
+setInterval(() => { if (!auth.token && ++ticks % 9 === 0) refresh(); }, 20000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden && auth.token) refresh(); });
+document.getElementById('show-done').onchange = renderDepts;
+
+function renderWork() { renderReview(); renderDepts(); needs(); }
+
+function render() { renderWork(); line(); feed(); leaderboard(); station(); chart(); }
 render();
+showConn();
+whoami().then(() => refresh());
 window.addEventListener('resize', () => { wires(); chart(); });
 </script>
 </body>

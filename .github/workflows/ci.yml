@@ -58,6 +58,7 @@ jobs:
         run: |
           node factory/gate.mjs --base out/base --head out/scores --changed out/changed.txt --branch "$HEAD_REF" --json out/decision.json --md out/comment.md
           echo "decision=$(node -p "require('./out/decision.json').decision")" >> "$GITHUB_OUTPUT"
+          echo "automerge=$(node -p "require('./factory/components.json').gate.autoMerge === true")" >> "$GITHUB_OUTPUT"
           cat out/comment.md >> "$GITHUB_STEP_SUMMARY"
 
       - name: Post gate comment
@@ -72,7 +73,7 @@ jobs:
           else gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" -F body=@out/comment.md >/dev/null; fi
 
       - name: Auto-merge agent improvement
-        if: steps.gate.outputs.decision == 'auto-merge' && startsWith(github.head_ref, 'agent/') && github.event.pull_request.head.repo.full_name == github.repository
+        if: steps.gate.outputs.decision == 'auto-merge' && startsWith(github.head_ref, 'agent/') && github.event.pull_request.head.repo.full_name == github.repository && steps.gate.outputs.automerge == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           PR: ${{ github.event.pull_request.number }}
