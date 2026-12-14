@@ -734,6 +734,9 @@ summary {
   display: grid;
   gap: 14px;
 }
+section.onboard {
+  border-top: 0;
+}
 .onboard h1:focus {
   outline: none;
 }

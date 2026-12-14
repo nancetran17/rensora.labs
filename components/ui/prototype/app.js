@@ -1130,27 +1130,28 @@ const personas = [
       ["Nurse-to-patient ratio", "1:4"],
       ["Open shifts tomorrow", "2"],
       ["Overtime hours (week)", "31"],
-      ["Overdue reassessments", "1"],
+      ["Overdue reassessments", () => (day || done ? 0 : 1)],
       ["Falls this month", "0"],
-      ["Discharges before noon", "38%"],
+      ["Discharges before noon", () => (day ? "2 of 6" : "38%")],
     ],
     "Bedside Nurse": [
-      ["My overdue tasks", "1"],
+      ["My overdue tasks", () => (day || done ? 0 : 1)],
       ["Meds due next hour", "4"],
       ["Patients assigned", "4"],
       ["Unanswered call lights", "0"],
       ["Fall-risk patients", "2"],
-      ["Pending discharges", "1"],
+      ["Pending discharges", () => (day ? discharges.length : 1)],
     ],
     "Ops Admin": [
       ["Census / capacity", "22 / 24"],
-      ["Beds ready now", "2"],
+      ["Beds ready now", () => (day ? discharges.filter((d) => d[1] === "Ready").length : 2)],
       ["ED boarders", "3"],
       ["Avg. discharge time", "1:40 PM"],
       ["Transfers pending", "1"],
       ["Bed turnaround", "52 min"],
     ],
   };
+const val = (m) => (typeof m[1] === "function" ? m[1]() : m[1]);
 let profile = JSON.parse(localStorage.getItem("rensora-profile") || "null"),
   setup = profile
     ? null
@@ -1286,7 +1287,7 @@ function onboarding() {
             '><span><b>' +
             v[0] +
             "</b><small>Now: " +
-            v[1] +
+            val(v) +
             '</small></span><span class="rank">' +
             (n || "") +
             "</span></button>"
@@ -1347,7 +1348,7 @@ function pinned() {
     profile.picks
       .map((k) => {
         let m = all.find((v) => v[0] === k);
-        return m ? "<div><small>" + m[0] + "</small><b>" + m[1] + "</b></div>" : "";
+        return m ? "<div><small>" + m[0] + "</small><b>" + val(m) + "</b></div>" : "";
       })
       .join("") +
     '<button class="bare" aria-label="Change your numbers" onclick="startSetup()">' +
