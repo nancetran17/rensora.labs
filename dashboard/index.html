@@ -83,6 +83,7 @@
   .dec.auto-merge::before { content: "✓"; color: var(--good); font-weight: 700; }
   .dec.needs-human::before { content: "●"; color: var(--warning); }
   .dec.reject::before { content: "✕"; color: var(--critical); font-weight: 700; }
+  .dec.error::before { content: "!"; color: var(--critical); font-weight: 700; }
   .feed { display: grid; gap: 0; }
   .item { display: grid; grid-template-columns: 86px 1fr auto; gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--border); }
   .item:last-child { border-bottom: 0; }
@@ -212,6 +213,9 @@ function needs() {
     const s = latest?.scores?.[c.id];
     if (s?.guardFailed) items.push(`<div class="need"><span class="ico bad" aria-hidden="true">✕</span><div><div class="t">${esc(c.id)} broke a guard on main</div><div class="sub">Contract or determinism failed. Score shows 0 until fixed.</div></div></div>`);
   }
+  const lastByAgent = {};
+  for (const r of attempts) lastByAgent[r.agent] = r;
+  for (const [a, r] of Object.entries(lastByAgent)) if (r.decision === 'error') items.push(`<div class="need"><span class="ico bad" aria-hidden="true">!</span><div><div class="t">${esc(a)} can't run</div><div class="sub">${esc(r.note || 'See the run log.')} · ${link(r.url, 'run log')}</div></div></div>`);
   for (const f of feedback.filter((x) => x.kind === 'Raise the bar')) items.push(`<div class="need"><span class="ico fb" aria-hidden="true">↑</span><div><div class="t">${link(f.url, `#${f.number}`)} raise the bar on ${esc(f.station)}</div><div class="sub">Agents can't change scorecards. This one is yours (or the DRI's).</div></div></div>`);
   const openFb = feedback.filter((x) => x.kind !== 'Raise the bar');
   if (openFb.length) items.push(`<div class="need"><span class="ico fb" aria-hidden="true">✎</span><div><div class="t">${openFb.length} feedback item${openFb.length > 1 ? 's' : ''} steering agents</div><div class="sub">${openFb.map((f) => `${esc(f.station)}: ${esc(f.title.replace(/^\[feedback\]\s*/i, ''))}`).join(' · ')}</div></div></div>`);
@@ -235,7 +239,7 @@ function stationCard(c) {
     const mine = attempts.filter((r) => r.agent === a && r.component === c.id);
     const last = mine[mine.length - 1];
     const wins = mine.filter((r) => r.decision === 'auto-merge').length;
-    return `<div class="agent"><b>${esc(a)}</b>${last ? `<span class="dec ${esc(last.decision)}" title="last attempt">${last.decision === 'auto-merge' ? signed(last.delta) : last.decision === 'reject' ? 'rejected' : 'needs you'}</span><span class="sub" title="merged / tries">${wins}/${mine.length}</span><span class="when">${ago(last.ts)}</span>` : '<span class="sub">no runs yet</span>'}</div>`;
+    return `<div class="agent"><b>${esc(a)}</b>${last ? `<span class="dec ${esc(last.decision)}" title="last attempt">${last.decision === 'auto-merge' ? signed(last.delta) : last.decision === 'reject' ? 'rejected' : last.decision === 'error' ? 'failed to run' : 'needs you'}</span><span class="sub" title="merged / tries">${wins}/${mine.length}</span><span class="when">${ago(last.ts)}</span>` : '<span class="sub">no runs yet</span>'}</div>`;
   }).join('');
   const fbCount = feedback.filter((f) => f.station === c.id).length;
   return `<div class="station" role="button" tabindex="0" aria-pressed="${c.id === selected}" data-id="${c.id}" style="--c:${colorOf[c.id]}">
@@ -302,6 +306,7 @@ function feed() {
 function leaderboard() {
   const by = {};
   for (const r of attempts) {
+    if (r.decision === 'error') continue; // couldn't run (billing, auth): not a real try
     const a = (by[r.agent || 'unknown'] ||= { tries: 0, merged: 0, human: 0, rejected: 0, points: 0 });
     a.tries++;
     if (r.decision === 'auto-merge') { a.merged++; a.points += r.delta || 0; } else if (r.decision === 'needs-human') a.human++; else a.rejected++;

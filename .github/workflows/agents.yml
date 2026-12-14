@@ -106,6 +106,7 @@ jobs:
           prompt-file: out/prompt.md
           output-file: out/agent-note.md
           permission-profile: ":workspace"
+          codex-args: '["--config", "approval_policy=\"never\""]'
           model: ${{ vars.CODEX_MODEL }}
 
       - name: What changed
@@ -120,7 +121,16 @@ jobs:
 
       - name: Score after + gate
         id: gate
+        env:
+          AGENT_OUTCOME: ${{ steps.claude.outcome || steps.codex.outcome }}
         run: |
+          if [ "$AGENT_OUTCOME" = "failure" ]; then
+            [ -s out/agent-note.md ] || echo "The $AGENT run failed before making changes (often billing, quota, or auth). See the run log." > out/agent-note.md
+            echo "decision=error" >> "$GITHUB_OUTPUT"
+            echo "::error::$AGENT failed: $(head -c 300 out/agent-note.md)"
+            echo "### $AGENT failed" >> "$GITHUB_STEP_SUMMARY"; cat out/agent-note.md >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
           node factory/score.mjs --out out/scores || true
           node factory/gate.mjs --base out/base --head out/scores --changed out/changed.txt \
             --branch "agent/$AGENT/$COMPONENT/$GITHUB_RUN_ID" --json out/decision.json --md out/comment.md
@@ -130,7 +140,7 @@ jobs:
 
       - name: Open PR (and merge if the gate says so)
         id: pr
-        if: steps.diff.outputs.count != '0' && steps.gate.outputs.decision != 'reject'
+        if: steps.diff.outputs.count != '0' && steps.gate.outputs.decision != 'reject' && steps.gate.outputs.decision != 'error'
         env:
           GH_TOKEN: ${{ github.token }}
           DECISION: ${{ steps.gate.outputs.decision }}
