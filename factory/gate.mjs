@@ -3,6 +3,9 @@
 //   auto-merge   -> the target station got better, nothing else got worse, change stayed in its lane
 //   needs-human  -> could be fine, but a person should look (touched the exam, crossed lanes, tradeoff)
 //   reject       -> broke a guard (contract, determinism...) or made things worse
+// Ticket branches (agent/<agent>/<dept>/ticket-<n>) are requests from a person, not score hunts:
+//   review       -> nothing broke; it's ready for the person's review (no score gain needed, and the
+//                   department's live demo, components/<dept>/prototype/, is fair game)
 //
 // node factory/gate.mjs --base out/base --head out/head --changed changed.txt [--branch agent/claude/agents/x]
 //                       [--json decision.json] [--md comment.md]
@@ -17,6 +20,7 @@ export function decide({ base, head, changed, branch }) {
 
   const lane = parseAgentBranch(branch);
   const target = lane?.component;
+  const ticket = !!lane && /\/ticket-\d+$/.test(branch || '');
   const rows = [];
 
   for (const id of componentIds) {
@@ -37,7 +41,7 @@ export function decide({ base, head, changed, branch }) {
     }
   }
 
-  const prot = changed.filter(isProtected);
+  const prot = changed.filter((f) => isProtected(f) && !(ticket && f.startsWith(`components/${target}/prototype/`)));
   if (prot.length) bump(1, `touches protected files (the exam, contracts, or factory): ${prot.slice(0, 5).join(', ')}${prot.length > 5 ? '...' : ''}`);
   const lanes = [...new Set(changed.map(laneOf))];
   if (lane) {
@@ -50,18 +54,20 @@ export function decide({ base, head, changed, branch }) {
   // Auto-merge needs a real improvement on the station this agent owns
   const improvedOn = target ? rows.find((r) => r.id === target) : rows.find((r) => r.delta > 0);
   if (!changed.length) bump(2, 'no changes');
+  else if (ticket) { /* a person asked for this change; they judge it, the scores only guard against breakage */ }
   else if (!improvedOn || improvedOn.delta === null || improvedOn.delta < g.minImprovement) {
     bump(target ? 2 : 1, `no measurable improvement${target ? ` on ${target}` : ''} (needs +${g.minImprovement})`);
   }
   if (!lane) bump(1, 'not an agent branch (agent/<agent>/<component>/...), so a human merges it');
 
-  const decision = ['auto-merge', 'needs-human', 'reject'][level];
+  const decision = (ticket ? ['review', 'needs-human', 'reject'] : ['auto-merge', 'needs-human', 'reject'])[level];
   return { decision, target: target ?? null, agent: lane?.agent ?? null, reasons, rows };
 }
 
 export function toMarkdown(d) {
-  const icon = { 'auto-merge': '🟢', 'needs-human': '🟡', reject: '🔴' }[d.decision];
-  const label = d.decision === 'auto-merge' && registry.gate.autoMerge !== true ? 'score up, ready for your review' : d.decision;
+  const icon = { 'auto-merge': '🟢', review: '🟢', 'needs-human': '🟡', reject: '🔴' }[d.decision];
+  const label = d.decision === 'review' ? 'nothing broke, ready for your review'
+    : d.decision === 'auto-merge' && registry.gate.autoMerge !== true ? 'score up, ready for your review' : d.decision;
   const lines = [`### ${icon} Factory gate: **${label}**`, ''];
   if (d.agent) lines.push(`Agent **${d.agent}** working on **${d.target}**`, '');
   lines.push('| Station | Before | After | Change |', '|---|---:|---:|---:|');
