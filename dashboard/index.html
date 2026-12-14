@@ -563,12 +563,12 @@ function deltaOf(p) {
 }
 function prDept(p) { return labelVal(p, 'station') || (pullTicket(p) && deptOf(pullTicket(p))) || (/^agent\/[^/]+\/([^/]+)/.exec(p.head?.ref || '') || [])[1] || ''; }
 function previewUrl(p) { const v = PREVIEWS.get(p.number); return typeof v === 'string' ? v : v ? `./previews/pr-${p.number}/` : null; }
-// Preview of the demo for a PR: Vercel's preview deployment of the demo project (reported to GitHub as a
-// deployment whose environment names "demo"), else the GitHub Pages copy at ./previews/pr-<n>/.
+// Preview of the app for a PR: Vercel's preview deployment of the product project (reported to GitHub as a
+// non-production deployment; the control-room project is skipped), else the Pages copy at ./previews/pr-<n>/.
 async function vercelPreview(p) {
   if (!p.head?.sha) return null;
   const deps = await api(repoApi(`/deployments?sha=${p.head.sha}&per_page=20`));
-  for (const d of deps.filter((x) => /demo/i.test(x.environment || '') && !/production/i.test(x.environment || ''))) {
+  for (const d of deps.filter((x) => !/production|control/i.test(x.environment || ''))) {
     const st = await api(repoApi(`/deployments/${d.id}/statuses?per_page=1`));
     if (st[0]?.state === 'success' && st[0].environment_url) return st[0].environment_url;
   }

@@ -102,16 +102,22 @@ Two Vercel projects, both imported from this repo. GitHub still runs the agents,
 
 | Vercel project | Root directory | Serves | Domain |
 |---|---|---|---|
-| `rensora-demo` | `components/ui/prototype` | the clickable demo, plus a preview URL for every PR | `rensoralabs.com` (+ `www`) |
+| `rensora-app` | `app` (uses `app/vercel.json`) | **the product**, plus a preview URL for every PR | `rensoralabs.com` (+ `www`) |
 | `rensora-control-room` | repo root (uses `vercel.json`) | control room, `/floor/`, `/prototype/`; builds `main` only | `control.rensoralabs.com` |
+
+The product (`factory/build-app.mjs`) is the whole pipeline, rebuilt on every deploy:
+`/` is the mission-control app (today the ui prototype), `/live/` is the real simulation → twin + agents → ui
+screen, `/data/*.json` is the real pipeline's output, and `/api/shift?scenario=day&seed=3` runs a shift on the
+server. Server functions live in `app/api/`. As stations improve and the ui grows into the prototype, the site picks
+it up on the next merge.
 
 - The control room build (`factory/vercel-build.mjs`) reads tickets, PRs and scoreboard rows from GitHub. Set
   `GITHUB_TOKEN` in that project (fine-grained, this repo, read-only) so it isn't rate-limited, and so it keeps working
   if the repo goes private.
 - Make a deploy hook in that project (Settings → Git → Deploy Hooks, branch `main`) and save it as the GitHub secret
   `VERCEL_DEPLOY_HOOK`. The Scoreboard workflow pings it so the control room rebuilds when tickets change.
-- The review queue's **Preview** button uses the `rensora-demo` preview deployment of each PR (keep "demo" in the
-  project name; that's how it's found).
+- The review queue's **Preview** button uses each PR's `rensora-app` preview deployment (any project whose name
+  contains "control" is skipped).
 - GitHub Pages keeps working as a backup until you turn it off.
 
 ## One-time setup (repo admin)

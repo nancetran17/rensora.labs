@@ -14,6 +14,7 @@ a scorecard measures "better", and an assembly line snaps the stations together.
 | `components/<station>/eval/` | The station's scorecard (the exam) | Humans only |
 | `components/<station>/AGENTS.md` | Goal, metrics, ideas for that station | Humans only |
 | `factory/` | Scoring, gate, assembly, dashboard | Humans only |
+| `app/` | The product site (rensoralabs.com): build config and server functions (`app/api/`) | Humans, or a ticket that asks for it |
 
 Stations: `simulation` → events → `twin` (floor state) + `agents` (tasks) → `ui` (screen).
 

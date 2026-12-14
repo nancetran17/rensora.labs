@@ -206,7 +206,7 @@ jobs:
           gh api "repos/$GITHUB_REPOSITORY/issues/$PR/labels" -f "labels[]=needs-review" -f "labels[]=station:$DEPT" -f "labels[]=agent:$AGENT" >/dev/null || true
           PREVIEW=""
           if grep -q '^components/ui/prototype/' out/changed.txt || git diff --name-only origin/main...HEAD | grep -q '^components/ui/prototype/'; then
-            PREVIEW=" · a preview link of the demo appears on the PR and in your review queue in a minute or two"
+            PREVIEW=" · a preview link of the app appears on the PR and in your review queue in a minute or two"
           fi
           comment "✅ Ready for your review in #$PR$PREVIEW. Approve or send back from the control room, or reply here with the next change."
           echo "decision=review" >> "$GITHUB_OUTPUT"
