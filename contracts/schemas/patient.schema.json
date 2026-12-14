@@ -1,0 +1,18 @@
+{
+  "$id": "patient.schema.json",
+  "title": "Patient",
+  "description": "A synthetic patient. Never real PHI.",
+  "type": "object",
+  "required": ["id", "bedId", "alias", "age", "acuity", "diagnosis", "vitals", "status"],
+  "additionalProperties": false,
+  "properties": {
+    "id": { "type": "string", "pattern": "^P-\\d{3,}$" },
+    "bedId": { "type": ["string", "null"] },
+    "alias": { "type": "string", "minLength": 1, "description": "Synthetic display name" },
+    "age": { "type": "integer", "minimum": 18, "maximum": 110 },
+    "acuity": { "type": "integer", "minimum": 1, "maximum": 5, "description": "1 = stable, 5 = most acute" },
+    "diagnosis": { "type": "string" },
+    "vitals": { "$ref": "vitals.schema.json" },
+    "status": { "enum": ["admitted", "discharge_pending", "discharged"] }
+  }
+}

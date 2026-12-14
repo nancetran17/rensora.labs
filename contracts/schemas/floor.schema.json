@@ -1,0 +1,16 @@
+{
+  "$id": "floor.schema.json",
+  "title": "Floor",
+  "description": "Full floor state. Used for the simulation's starting state and for twin snapshots.",
+  "type": "object",
+  "required": ["id", "name", "t", "beds", "patients", "nurses"],
+  "additionalProperties": false,
+  "properties": {
+    "id": { "type": "string" },
+    "name": { "type": "string" },
+    "t": { "type": "number", "minimum": 0 },
+    "beds": { "type": "array", "items": { "$ref": "bed.schema.json" } },
+    "patients": { "type": "array", "items": { "$ref": "patient.schema.json" } },
+    "nurses": { "type": "array", "items": { "$ref": "nurse.schema.json" } }
+  }
+}

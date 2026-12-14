@@ -1,0 +1,101 @@
+# CI + the factory gate. Runs on every PR and every push to main.
+#  - PRs: tests, scorecards before vs after, gate decision posted as a comment.
+#    Agent branches (agent/<agent>/<station>/...) that pass the gate are squash-merged automatically.
+#  - main: tests, scorecards, assembly line, then a scoreboard row is recorded.
+name: CI
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      - name: Contract + factory tests
+        run: npm test
+
+      - name: Scorecards (this change)
+        run: node factory/score.mjs --out out/scores
+
+      - name: Assembly line (all stations together)
+        run: |
+          node factory/assemble.mjs --scenario night --seed 1
+          node factory/assemble.mjs --scenario day --seed 2
+
+      - name: Scorecards (base) and changed files
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          git worktree add -q "$RUNNER_TEMP/base" "$BASE_SHA"
+          (cd "$RUNNER_TEMP/base" && node factory/score.mjs --out "$GITHUB_WORKSPACE/out/base") || echo "base has no scorecards yet"
+          git diff --name-only "$BASE_SHA"...HEAD > out/changed.txt
+          cat out/changed.txt
+
+      - name: Gate
+        id: gate
+        if: github.event_name == 'pull_request'
+        env:
+          HEAD_REF: ${{ github.head_ref }}
+        run: |
+          node factory/gate.mjs --base out/base --head out/scores --changed out/changed.txt --branch "$HEAD_REF" --json out/decision.json --md out/comment.md
+          echo "decision=$(node -p "require('./out/decision.json').decision")" >> "$GITHUB_OUTPUT"
+          cat out/comment.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Post gate comment
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          id=$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments?per_page=100" --jq '[.[] | select(.body | contains("<!-- factory-gate -->"))][0].id // empty')
+          if [ -n "$id" ]; then gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$id" -F body=@out/comment.md >/dev/null
+          else gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" -F body=@out/comment.md >/dev/null; fi
+
+      - name: Auto-merge agent improvement
+        if: steps.gate.outputs.decision == 'auto-merge' && startsWith(github.head_ref, 'agent/') && github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: gh api -X PUT "repos/$GITHUB_REPOSITORY/pulls/$PR/merge" -f merge_method=squash -f sha="$HEAD_SHA"
+
+      - name: Fail on reject
+        if: steps.gate.outputs.decision == 'reject'
+        run: echo "::error::Factory gate rejected this change (a guard failed or a score dropped)" && exit 1
+
+      - name: Guard check (main)
+        if: github.event_name != 'pull_request'
+        run: node factory/score.mjs --out out/scores --strict
+
+      - name: Record scoreboard row
+        if: github.event_name == 'push'
+        uses: ./.github/actions/record-row
+        with:
+          kind: main
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: build-${{ github.run_id }}
+          path: |
+            out/
+            dist/

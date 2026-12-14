@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rensora agent factory · scoreboard</title>
+<style>
+  :root {
+    color-scheme: dark;
+    --surface-0: #111111;
+    --surface-1: #191919;
+    --surface-2: #232323;
+    --border: #2e2e2e;
+    --grid: #2a2a2a;
+    --text-primary: #efefef;
+    --text-secondary: #9c9c9c;
+    --series-1: #338ced; /* simulation */
+    --series-2: #e76624; /* twin */
+    --series-3: #00a888; /* agents */
+    --series-4: #d28e05; /* ui */
+    --good: #0aac23;
+    --warning: #d28e05;
+    --critical: #eb6263;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--surface-0); color: var(--text-primary); font: 14px/1.45 system-ui, -apple-system, Segoe UI, sans-serif; }
+  header { padding: 20px 28px 8px; display: flex; align-items: baseline; gap: 16px; flex-wrap: wrap; }
+  header h1 { font-size: 20px; margin: 0; font-weight: 600; }
+  header .meta { color: var(--text-secondary); font-size: 12px; }
+  main { padding: 8px 28px 40px; display: grid; gap: 20px; }
+  section { background: var(--surface-1); border: 1px solid var(--border); border-radius: 10px; padding: 16px 18px; }
+  h2 { font-size: 14px; margin: 0 0 12px; font-weight: 600; color: var(--text-primary); }
+  .sub { color: var(--text-secondary); font-size: 12px; }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+  .tile { background: var(--surface-2); border-radius: 8px; padding: 14px; border-top: 3px solid var(--c); cursor: pointer; }
+  .tile[aria-pressed="true"] { outline: 1px solid var(--text-secondary); }
+  .tile .name { font-weight: 600; display: flex; justify-content: space-between; }
+  .tile .score { font-size: 34px; font-weight: 650; letter-spacing: -0.5px; margin: 4px 0 0; }
+  .tile .delta { font-size: 12px; }
+  .up { color: var(--good); } .down { color: var(--critical); } .flat { color: var(--text-secondary); }
+  .tile .gap { margin-top: 8px; font-size: 12px; color: var(--text-secondary); }
+  .chart-wrap { position: relative; }
+  svg text { fill: var(--text-secondary); font-size: 11px; }
+  .tip { position: absolute; pointer-events: none; background: var(--surface-2); border: 1px solid var(--border); border-radius: 6px; padding: 8px 10px; font-size: 12px; display: none; min-width: 160px; }
+  .tip .row { display: flex; gap: 8px; align-items: center; justify-content: space-between; }
+  .sw { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; }
+  .legend { display: flex; gap: 16px; flex-wrap: wrap; margin-bottom: 8px; font-size: 12px; color: var(--text-secondary); }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { text-align: left; padding: 7px 8px; border-bottom: 1px solid var(--border); }
+  th { color: var(--text-secondary); font-weight: 500; font-size: 12px; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  .badge { display: inline-flex; align-items: center; gap: 4px; padding: 1px 8px; border-radius: 99px; font-size: 11px; background: var(--surface-2); }
+  .badge.auto-merge::before { content: "✓"; color: var(--good); }
+  .badge.needs-human::before { content: "●"; color: var(--warning); }
+  .badge.reject::before { content: "✕"; color: var(--critical); }
+  .bar { height: 6px; background: var(--surface-2); border-radius: 3px; overflow: hidden; min-width: 80px; }
+  .bar > i { display: block; height: 100%; background: var(--text-secondary); border-radius: 3px; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+  @media (max-width: 900px) { .two { grid-template-columns: 1fr; } }
+  a { color: var(--series-1); }
+  .empty { color: var(--text-secondary); padding: 12px 0; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Rensora agent factory</h1>
+  <span class="meta" id="meta"></span>
+</header>
+<main>
+  <section aria-labelledby="h-stations">
+    <h2 id="h-stations">Stations <span class="sub">· current score out of 100, click one for its metrics</span></h2>
+    <div class="tiles" id="tiles"></div>
+  </section>
+
+  <section aria-labelledby="h-trend">
+    <h2 id="h-trend">Score over time <span class="sub">· every build of main</span></h2>
+    <div class="legend" id="legend"></div>
+    <div class="chart-wrap" id="chart"></div>
+  </section>
+
+  <div class="two">
+    <section aria-labelledby="h-agents">
+      <h2 id="h-agents">Agent leaderboard</h2>
+      <div id="leaderboard"></div>
+    </section>
+    <section aria-labelledby="h-metrics">
+      <h2 id="h-metrics">Metrics · <span id="metrics-name"></span></h2>
+      <div id="metrics"></div>
+    </section>
+  </div>
+
+  <section aria-labelledby="h-activity">
+    <h2 id="h-activity">Recent agent attempts</h2>
+    <div id="activity"></div>
+  </section>
+</main>
+<script>
+const DATA = /*__FACTORY_DATA__*/null || { components: [], history: [] };
+const COLORS = ['var(--series-1)', 'var(--series-2)', 'var(--series-3)', 'var(--series-4)'];
+const comps = DATA.components;
+const colorOf = Object.fromEntries(comps.map((c, i) => [c.id, COLORS[i % COLORS.length]]));
+const mains = DATA.history.filter((r) => r.kind === 'main' || r.kind === 'local');
+const attempts = DATA.history.filter((r) => r.kind === 'attempt');
+const latest = mains[mains.length - 1];
+const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const fmtTime = (ts) => new Date(ts).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+const signed = (d) => (d > 0 ? '+' : d < 0 ? '−' : '±') + Math.abs(d).toFixed(1);
+
+document.getElementById('meta').textContent = `${DATA.repo || ''} · updated ${DATA.generatedAt ? fmtTime(DATA.generatedAt) : 'never'} · ${mains.length} builds, ${attempts.length} agent attempts`;
+
+let selected = comps[0]?.id;
+
+function tiles() {
+  const weekAgo = Date.now() - 7 * 864e5;
+  const old = mains.find((r) => new Date(r.ts) >= weekAgo) || mains[0];
+  document.getElementById('tiles').innerHTML = comps.map((c) => {
+    const s = latest?.scores[c.id];
+    if (!s) return `<div class="tile" style="--c:${colorOf[c.id]}"><div class="name">${c.id}</div><div class="empty">No score yet</div></div>`;
+    const d = old?.scores[c.id] ? s.score - old.scores[c.id].score : 0;
+    const gap = Object.entries(s.metrics).filter(([, m]) => m.normalized < 1).sort((a, b) => a[1].normalized - b[1].normalized)[0];
+    const lastWin = [...attempts].reverse().find((r) => r.component === c.id && r.decision === 'auto-merge');
+    return `<div class="tile" role="button" tabindex="0" aria-pressed="${c.id === selected}" data-id="${c.id}" style="--c:${colorOf[c.id]}">
+      <div class="name"><span>${esc(c.id)}</span><span class="sub">DRI ${esc(c.dri)}</span></div>
+      <div class="score">${s.guardFailed ? '<span class="down">✕ 0</span>' : s.score.toFixed(1)}</div>
+      <div class="delta ${d > 0.05 ? 'up' : d < -0.05 ? 'down' : 'flat'}">${d > 0.05 ? '▲' : d < -0.05 ? '▼' : '■'} ${signed(d)} in 7 days</div>
+      <div class="gap">${gap ? `Biggest gap: <b>${esc(gap[0])}</b> ${gap[1].value} vs target ${gap[1].target}` : 'Every metric at target. Time to raise the bar.'}</div>
+      <div class="gap">${lastWin ? `Last win: ${esc(lastWin.agent)} ${signed(lastWin.delta ?? 0)} · ${fmtTime(lastWin.ts)}` : 'No agent wins yet'}</div>
+    </div>`;
+  }).join('');
+  document.querySelectorAll('.tile[data-id]').forEach((el) => {
+    const pick = () => { selected = el.dataset.id; tiles(); metrics(); };
+    el.onclick = pick;
+    el.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(); } };
+  });
+}
+
+function chart() {
+  const host = document.getElementById('chart');
+  document.getElementById('legend').innerHTML = comps.map((c) => `<span><i class="sw" style="background:${colorOf[c.id]}"></i>${esc(c.id)}</span>`).join('');
+  if (mains.length < 2) { host.innerHTML = '<div class="empty">The trend appears after two builds of main.</div>'; return; }
+  const W = Math.max(480, host.clientWidth || 900), H = 260, m = { l: 36, r: 90, t: 10, b: 26 };
+  const xs = mains.map((r) => new Date(r.ts).getTime());
+  const x0 = Math.min(...xs), x1 = Math.max(...xs);
+  const X = (t) => m.l + ((t - x0) / (x1 - x0 || 1)) * (W - m.l - m.r);
+  const Y = (v) => m.t + (1 - v / 100) * (H - m.t - m.b);
+  let svg = `<svg width="${W}" height="${H}" role="img" aria-label="Station scores over time">`;
+  for (const v of [0, 25, 50, 75, 100]) svg += `<line x1="${m.l}" x2="${W - m.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--grid)" stroke-width="1"/><text x="${m.l - 6}" y="${Y(v) + 4}" text-anchor="end">${v}</text>`;
+  svg += `<text x="${m.l}" y="${H - 6}">${fmtTime(x0)}</text><text x="${W - m.r}" y="${H - 6}" text-anchor="end">${fmtTime(x1)}</text>`;
+  const ends = [];
+  for (const c of comps) {
+    const pts = mains.map((r, i) => r.scores[c.id] ? [X(xs[i]), Y(r.scores[c.id].score)] : null).filter(Boolean);
+    if (!pts.length) continue;
+    svg += `<polyline fill="none" stroke="${colorOf[c.id]}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" points="${pts.map((p) => p.join(',')).join(' ')}"/>`;
+    ends.push({ id: c.id, y: pts[pts.length - 1][1] });
+  }
+  ends.sort((a, b) => a.y - b.y);
+  for (let i = 1; i < ends.length; i++) if (ends[i].y - ends[i - 1].y < 13) ends[i].y = ends[i - 1].y + 13;
+  for (const e of ends) svg += `<text x="${W - m.r + 8}" y="${e.y + 4}" style="fill:var(--text-primary)">${esc(e.id)}</text>`;
+  svg += `<line id="xh" y1="${m.t}" y2="${H - m.b}" stroke="var(--text-secondary)" stroke-width="1" visibility="hidden"/>`;
+  svg += `<rect x="${m.l}" y="${m.t}" width="${W - m.l - m.r}" height="${H - m.t - m.b}" fill="transparent" id="hit"/></svg><div class="tip" id="tip"></div>`;
+  host.innerHTML = svg;
+  const hit = host.querySelector('#hit'), xh = host.querySelector('#xh'), tip = host.querySelector('#tip');
+  hit.addEventListener('mousemove', (ev) => {
+    const px = ev.offsetX;
+    let best = 0;
+    xs.forEach((t, i) => { if (Math.abs(X(t) - px) < Math.abs(X(xs[best]) - px)) best = i; });
+    const r = mains[best];
+    xh.setAttribute('x1', X(xs[best])); xh.setAttribute('x2', X(xs[best])); xh.setAttribute('visibility', 'visible');
+    tip.innerHTML = `<div class="sub">${fmtTime(r.ts)}${r.sha ? ' · ' + esc(r.sha.slice(0, 7)) : ''}</div>` + comps.map((c) => r.scores[c.id] ? `<div class="row"><span><i class="sw" style="background:${colorOf[c.id]}"></i>${esc(c.id)}</span><b>${r.scores[c.id].score.toFixed(1)}</b></div>` : '').join('');
+    tip.style.display = 'block';
+    const left = X(xs[best]) + 12;
+    tip.style.left = (left + 180 > W ? X(xs[best]) - 190 : left) + 'px';
+    tip.style.top = '10px';
+  });
+  hit.addEventListener('mouseleave', () => { tip.style.display = 'none'; xh.setAttribute('visibility', 'hidden'); });
+}
+
+function leaderboard() {
+  const by = {};
+  for (const r of attempts) {
+    const a = (by[r.agent || 'unknown'] ||= { tries: 0, merged: 0, human: 0, rejected: 0, points: 0, stations: new Set() });
+    a.tries++;
+    if (r.component) a.stations.add(r.component);
+    if (r.decision === 'auto-merge') { a.merged++; a.points += r.delta || 0; }
+    else if (r.decision === 'needs-human') a.human++;
+    else a.rejected++;
+  }
+  const rows = Object.entries(by).sort((a, b) => b[1].points - a[1].points);
+  document.getElementById('leaderboard').innerHTML = rows.length ? `<table>
+    <thead><tr><th>Agent</th><th class="num">Attempts</th><th class="num">Merged</th><th class="num">Needs you</th><th class="num">Win rate</th><th class="num">Points gained</th></tr></thead>
+    <tbody>${rows.map(([n, a]) => `<tr><td><b>${esc(n)}</b> <span class="sub">${[...a.stations].map(esc).join(', ')}</span></td><td class="num">${a.tries}</td><td class="num">${a.merged}</td><td class="num">${a.human}</td><td class="num">${Math.round((100 * a.merged) / a.tries)}%</td><td class="num">${signed(a.points)}</td></tr>`).join('')}</tbody></table>`
+    : '<div class="empty">No agent runs yet. Trigger one from the Actions tab (Agent: Claude or Agent: Codex).</div>';
+}
+
+function metrics() {
+  document.getElementById('metrics-name').textContent = selected || '';
+  const s = latest?.scores[selected];
+  if (!s) { document.getElementById('metrics').innerHTML = '<div class="empty">No data</div>'; return; }
+  document.getElementById('metrics').innerHTML = `<table><thead><tr><th>Metric</th><th class="num">Value</th><th class="num">Target</th><th>Progress</th></tr></thead><tbody>
+    ${Object.entries(s.metrics).map(([k, m]) => `<tr><td>${esc(k)} <span class="sub">${m.direction === 'lower' ? '↓ lower is better' : ''}</span></td><td class="num">${m.value}</td><td class="num">${m.target}</td>
+    <td><div class="bar" title="${Math.round(m.normalized * 100)}% of target"><i style="width:${Math.round(m.normalized * 100)}%;background:${colorOf[selected]}"></i></div></td></tr>`).join('')}
+  </tbody></table>`;
+}
+
+function activity() {
+  const rows = [...attempts].reverse().slice(0, 30);
+  document.getElementById('activity').innerHTML = rows.length ? `<table><thead><tr><th>When</th><th>Agent</th><th>Station</th><th>Gate</th><th class="num">Change</th><th>PR</th></tr></thead><tbody>
+    ${rows.map((r) => `<tr><td>${fmtTime(r.ts)}</td><td>${esc(r.agent)}</td><td><i class="sw" style="background:${colorOf[r.component] || 'var(--text-secondary)'}"></i>${esc(r.component)}</td>
+    <td><span class="badge ${esc(r.decision)}">${esc(r.decision)}</span></td><td class="num">${r.delta === null ? '' : signed(r.delta)}</td>
+    <td>${r.url ? `<a href="${esc(r.url)}">${r.pr ? '#' + r.pr : 'run'}</a>` : ''}</td></tr>`).join('')}
+  </tbody></table>` : '<div class="empty">Nothing yet.</div>';
+}
+
+tiles(); chart(); leaderboard(); metrics(); activity();
+window.addEventListener('resize', chart);
+</script>
+</body>
+</html>

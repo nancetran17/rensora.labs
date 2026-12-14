@@ -1,0 +1,14 @@
+{
+  "$id": "nurse.schema.json",
+  "title": "Nurse",
+  "type": "object",
+  "required": ["id", "alias", "role", "station", "assignedBedIds"],
+  "additionalProperties": false,
+  "properties": {
+    "id": { "type": "string", "pattern": "^N-\\d{2,}$" },
+    "alias": { "type": "string" },
+    "role": { "enum": ["charge", "bedside", "tech"] },
+    "station": { "enum": ["A", "B", "C"] },
+    "assignedBedIds": { "type": "array", "items": { "type": "string" } }
+  }
+}

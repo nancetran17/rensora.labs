@@ -1,0 +1,20 @@
+{
+  "$id": "task.schema.json",
+  "title": "Task",
+  "description": "A unit of work an agent (or human) puts in front of staff.",
+  "type": "object",
+  "required": ["id", "t", "kind", "priority", "reason", "source"],
+  "additionalProperties": false,
+  "properties": {
+    "id": { "type": "string" },
+    "t": { "type": "number", "minimum": 0, "description": "Minute since shift start when created" },
+    "kind": { "enum": ["rapid_assessment", "answer_call_light", "give_med", "bed_turnover", "admit_prep", "discharge_prep", "rebalance_assignment", "fall_check", "other"] },
+    "priority": { "enum": ["stat", "urgent", "routine", "low"] },
+    "bedId": { "type": ["string", "null"] },
+    "patientId": { "type": ["string", "null"] },
+    "assigneeId": { "type": ["string", "null"] },
+    "reason": { "type": "string", "minLength": 1, "description": "Plain-language why, shown to the nurse" },
+    "source": { "enum": ["agent", "human", "sim"] },
+    "agent": { "type": "string", "description": "Which agent produced it, when source = agent" }
+  }
+}

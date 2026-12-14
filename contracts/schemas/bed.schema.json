@@ -1,0 +1,14 @@
+{
+  "$id": "bed.schema.json",
+  "title": "Bed",
+  "type": "object",
+  "required": ["id", "room", "station", "status", "patientId"],
+  "additionalProperties": false,
+  "properties": {
+    "id": { "type": "string", "pattern": "^5W-\\d{2}$" },
+    "room": { "type": "string" },
+    "station": { "enum": ["A", "B", "C"] },
+    "status": { "enum": ["occupied", "clean", "dirty", "blocked"] },
+    "patientId": { "type": ["string", "null"] }
+  }
+}

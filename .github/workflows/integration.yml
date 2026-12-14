@@ -1,0 +1,39 @@
+# The assembly line on demand: snap every station together and run a full shift end to end.
+# Actions tab -> Integration -> Run workflow. Download the "floor" artifact to see the screen.
+name: Integration
+on:
+  workflow_dispatch:
+    inputs:
+      scenario:
+        type: choice
+        options: [night, day]
+        default: night
+      seed:
+        type: number
+        default: 1
+  schedule:
+    - cron: "0 9 * * *"
+
+permissions:
+  contents: read
+
+jobs:
+  assemble:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: npm test
+      - name: Assemble
+        env:
+          SCENARIO: ${{ inputs.scenario || 'night' }}
+          SEED: ${{ inputs.seed || 1 }}
+        run: |
+          node factory/assemble.mjs --scenario "$SCENARIO" --seed "$SEED"
+          { echo "### Assembled $SCENARIO shift (seed $SEED)"; echo '```json'; cat dist/run.json; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: floor
+          path: dist/

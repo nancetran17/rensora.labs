@@ -1,0 +1,45 @@
+# Publishes the scoreboard (and the latest assembled floor) to GitHub Pages after every CI or Agents run.
+#   https://<owner>.github.io/<repo>/        -> agent factory scoreboard
+#   https://<owner>.github.io/<repo>/floor/  -> end-of-shift screen from the current main
+name: Scoreboard
+on:
+  workflow_run:
+    workflows: [CI, Agents]
+    types: [completed]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Fetch scoreboard rows
+        run: |
+          if git fetch -q origin factory-data; then git worktree add -q --detach "$RUNNER_TEMP/fd" FETCH_HEAD; else mkdir -p "$RUNNER_TEMP/fd/rows"; fi
+      - name: Build site
+        run: |
+          node factory/dashboard.mjs --rows "$RUNNER_TEMP/fd/rows" --out site --no-score
+          node factory/assemble.mjs --scenario night --seed 1 && mkdir -p site/floor && cp dist/index.html site/floor/index.html
+      - uses: actions/configure-pages@v6
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
+      - id: deploy
+        uses: actions/deploy-pages@v5
