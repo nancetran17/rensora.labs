@@ -188,7 +188,7 @@ jobs:
           node factory/gate.mjs --base out/base --head out/scores --changed out/changed.txt --branch "$BRANCH" --json out/decision.json --md out/gate.md >/dev/null || true
           git config user.name "rensora-factory ($AGENT)"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -A -- . ':!out' ':!dist'
+          git add -A  # out/ and dist/ are gitignored
           git commit -qm "[$DEPT] ticket #$TICKET: $(gh api "repos/$GITHUB_REPOSITORY/issues/$TICKET" --jq .title | head -c 60)" -m "$(head -c 2000 out/agent-note.md 2>/dev/null || true)" -m "Agent: $AGENT" -m "Refs #$TICKET"
           git push -q -u origin "$BRANCH"
           PR=$(gh api "repos/$GITHUB_REPOSITORY/pulls?head=${GITHUB_REPOSITORY_OWNER}:$BRANCH&state=open" --jq '.[0].number // empty')
@@ -213,6 +213,13 @@ jobs:
           echo "number=$PR" >> "$GITHUB_OUTPUT"
           echo "url=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/pull/$PR" >> "$GITHUB_OUTPUT"
           echo "delta=$(node -p "(require('./out/decision.json').rows.find(r=>r.id===process.env.DEPT)||{}).delta ?? ''" 2>/dev/null)" >> "$GITHUB_OUTPUT"
+
+      - name: Tell the ticket if the hand-back broke
+        if: always() && steps.pr.outcome == 'failure'
+        run: |
+          printf '⚠️ The agent finished, but the factory failed to hand its work back ([run](%s/%s/actions/runs/%s)). Comment here to retry.\n\n<!-- factory -->\n' "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" > out/c.md
+          gh api "repos/$GITHUB_REPOSITORY/issues/$TICKET/comments" -F body=@out/c.md >/dev/null || true
+          gh api -X POST "repos/$GITHUB_REPOSITORY/issues/$TICKET/labels" -f "labels[]=agent-failed" >/dev/null || true
 
       - name: Record on the scoreboard
         if: always() && steps.t.outputs.dept != '' && steps.handoff.outputs.mode != 'cloud'
