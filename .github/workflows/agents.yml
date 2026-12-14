@@ -70,10 +70,15 @@ jobs:
       - name: Score before
         run: node factory/score.mjs --out out/base
 
+      - name: Fetch DRI feedback (open issues labeled feedback)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api "repos/$GITHUB_REPOSITORY/issues?labels=feedback&state=open&per_page=100" > out/issues.json || echo '[]' > out/issues.json
+
       - name: Build prompt
         id: prompt
         run: |
-          node factory/prompt.mjs "$COMPONENT" out/base > out/prompt.md
+          node factory/prompt.mjs "$COMPONENT" out/base out/issues.json > out/prompt.md
           { echo 'text<<PROMPT_EOF'; cat out/prompt.md; echo 'PROMPT_EOF'; } >> "$GITHUB_OUTPUT"
 
       - name: Agent · Claude
@@ -153,6 +158,13 @@ jobs:
           else
             gh api "repos/$GITHUB_REPOSITORY/issues/$PR/labels" -f "labels[]=needs-human" >/dev/null || true
           fi
+          # tell each feedback issue for this station what happened, so the DRI sees the loop close
+          for n in $(node factory/feedback.mjs "$COMPONENT" out/issues.json || true); do
+            if grep -q "#$n\b" out/agent-note.md 2>/dev/null; then
+              printf '**%s** acted on this in #%s (gate: %s%s). Close the issue if that covers it.\n\n---\n_Posted by the Rensora agent factory_\n' "$AGENT" "$PR" "$DECISION" "${DELTA:+, $DELTA}" > out/fb-comment.md
+              gh api "repos/$GITHUB_REPOSITORY/issues/$n/comments" -F body=@out/fb-comment.md >/dev/null || true
+            fi
+          done
 
       - name: Record attempt on the scoreboard
         if: always()
@@ -165,6 +177,7 @@ jobs:
           delta: ${{ steps.gate.outputs.delta }}
           pr: ${{ steps.pr.outputs.number }}
           url: ${{ steps.pr.outputs.url || format('{0}/{1}/actions/runs/{2}', github.server_url, github.repository, github.run_id) }}
+          note: out/agent-note.md
 
       # Merges made with the workflow token don't trigger CI on main, so record the new main score here.
       - name: Record new main score

@@ -32,6 +32,7 @@ const row = {
   url: arg('--url'),
   decision: arg('--decision'),
   delta: arg('--delta') !== null ? Number(arg('--delta')) : null,
+  note: arg('--note') && existsSync(arg('--note')) ? readFileSync(arg('--note'), 'utf8').trim().slice(0, 400) : null,
   scores,
 };
 mkdirSync(rowsDir, { recursive: true });

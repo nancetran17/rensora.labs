@@ -9,6 +9,7 @@ inputs:
   url: { description: "Link for the row", default: "" }
   decision: { description: "Gate decision", default: "" }
   delta: { description: "Score change on the target station", default: "" }
+  note: { description: "File with the agent's note", default: "" }
 runs:
   using: composite
   steps:
@@ -22,6 +23,7 @@ runs:
         URL: ${{ inputs.url }}
         DECISION: ${{ inputs.decision }}
         DELTA: ${{ inputs.delta }}
+        NOTE: ${{ inputs.note }}
       run: |
         set -euo pipefail
         ROWS=$(mktemp -d "$RUNNER_TEMP/rows.XXXX")
@@ -32,6 +34,7 @@ runs:
         [ -n "$URL" ] && args+=(--url "$URL")
         [ -n "$DECISION" ] && args+=(--decision "$DECISION")
         [ -n "$DELTA" ] && args+=(--delta "$DELTA")
+        [ -n "$NOTE" ] && args+=(--note "$NOTE")
         node factory/record.mjs "${args[@]}"
         git config --global user.name "rensora-factory"
         git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"

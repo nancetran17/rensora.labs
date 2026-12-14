@@ -38,6 +38,26 @@ In Codex CLI: `codex "Follow factory/prompts/improve.md for the twin station"`. 
 Why agents can't edit `eval/`: it's like a student grading their own exam. The score would go up and the
 product wouldn't get better. Raising the bar (harder metrics, new fixtures) is the DRI's job.
 
+## The control room (monitor + steer)
+
+The scoreboard page is a control room for the whole factory:
+
+- **Needs you**: agent PRs waiting for review, broken guards, and "raise the bar" requests that only a human can do.
+- **Assembly line**: every station with its score, weekly trend, and each agent's last attempt, wired together the way data flows (events → floor state + tasks → screen → assembled floor).
+- **Gate decisions**: each agent attempt with its verdict, score change, and the agent's own note.
+- **Agent leaderboard**: tries, merges, win rate, and points gained per agent.
+- **Station detail**: every metric against its target, plus open feedback.
+
+**Steering the agents.** Click **Feedback** on a station (or open a "Station feedback" issue). It becomes a
+GitHub issue labeled `feedback` + `station:<id>`. Every agent run on that station reads open feedback first
+and prefers acting on it, as long as the score still goes up. When an agent acts on it, it comments on the
+issue with the PR and the gate's verdict. Close the issue when you're happy. Pick "Raise the bar" when the
+scorecard itself should get harder; that's flagged for you, since agents can't touch the exam.
+
+Live at `https://nancetran17.github.io/rensora.labs/` once Pages is on. Locally: `npm run dashboard`
+(your real scores) or `node factory/dashboard.mjs --sample` (a preview with sample data). The ui station's
+target design is at `/prototype/`.
+
 ## Where things run
 
 | Where | What for |
@@ -52,6 +72,7 @@ product wouldn't get better. Raising the bar (harder metrics, new fixtures) is t
 |---|---|
 | `contracts/` | Shared schemas + frozen test shifts (humans own) |
 | `components/<station>/` | `src/` code, `eval/score.mjs` scorecard, `test/` contract tests, `AGENTS.md` goal + metrics |
+| `components/ui/prototype/` | Clickable Codex prototype: the ui station's target design (humans own) |
 | `factory/` | `score`, `gate`, `assemble`, `record`, `dashboard`, `components.json` (registry, DRIs, gate thresholds) |
 | `dashboard/` | Scoreboard page template |
 | `.github/workflows/` | `ci` (gate + auto-merge), `agents` (improvement loop), `scoreboard` (Pages), `integration`, `claude` (@mentions) |

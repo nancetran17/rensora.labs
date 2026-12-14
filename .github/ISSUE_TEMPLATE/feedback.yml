@@ -1,0 +1,27 @@
+name: Station feedback
+description: Steer the agents working on a station. They read open feedback at the start of every run.
+title: "[feedback] "
+labels: [feedback]
+body:
+  - type: dropdown
+    id: station
+    attributes:
+      label: Station
+      options: [simulation, twin, agents, ui]
+    validations:
+      required: true
+  - type: dropdown
+    id: kind
+    attributes:
+      label: Kind
+      description: '"Raise the bar" means the scorecard itself should get harder. Agents can''t do that; it flags work for the DRI.'
+      options: [Idea, Bug, Priority, Raise the bar]
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What should change?
+      description: Plain words are fine. Agents treat this as steering; they still need the score to go up.
+    validations:
+      required: true
