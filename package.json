@@ -4,7 +4,9 @@
   "version": "0.1.0",
   "description": "Rensora Labs monorepo: hospital floor mission control, built by an agent factory",
   "type": "module",
-  "engines": { "node": ">=20" },
+  "engines": {
+    "node": ">=20"
+  },
   "scripts": {
     "test": "node --test",
     "score": "node factory/score.mjs",
@@ -12,6 +14,7 @@
     "assemble": "node factory/assemble.mjs",
     "fixtures": "node factory/fixtures.mjs",
     "dashboard": "node factory/dashboard.mjs",
-    "check": "npm test && npm run score && npm run assemble"
+    "check": "npm test && npm run score && npm run assemble",
+    "ticket": "node factory/ticket.mjs"
   }
 }

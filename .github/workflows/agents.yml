@@ -106,6 +106,7 @@ jobs:
           prompt-file: out/prompt.md
           output-file: out/agent-note.md
           permission-profile: ":workspace"
+          codex-args: '["--config", "approval_policy=\"never\""]'
           model: ${{ vars.CODEX_MODEL }}
 
       - name: What changed
@@ -120,7 +121,16 @@ jobs:
 
       - name: Score after + gate
         id: gate
+        env:
+          AGENT_OUTCOME: ${{ steps.claude.outcome || steps.codex.outcome }}
         run: |
+          if [ "$AGENT_OUTCOME" = "failure" ]; then
+            [ -s out/agent-note.md ] || echo "The $AGENT run failed before making changes (often billing, quota, or auth). See the run log." > out/agent-note.md
+            echo "decision=error" >> "$GITHUB_OUTPUT"
+            echo "::error::$AGENT failed: $(head -c 300 out/agent-note.md)"
+            echo "### $AGENT failed" >> "$GITHUB_STEP_SUMMARY"; cat out/agent-note.md >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
           node factory/score.mjs --out out/scores || true
           node factory/gate.mjs --base out/base --head out/scores --changed out/changed.txt \
             --branch "agent/$AGENT/$COMPONENT/$GITHUB_RUN_ID" --json out/decision.json --md out/comment.md
@@ -128,9 +138,9 @@ jobs:
           echo "delta=$(node -p "(require('./out/decision.json').rows.find(r=>r.id===process.env.COMPONENT)||{}).delta ?? ''")" >> "$GITHUB_OUTPUT"
           cat out/comment.md >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Open PR (and merge if the gate says so)
+      - name: Open PR for review (merges only if gate.autoMerge is on)
         id: pr
-        if: steps.diff.outputs.count != '0' && steps.gate.outputs.decision != 'reject'
+        if: steps.diff.outputs.count != '0' && steps.gate.outputs.decision != 'reject' && steps.gate.outputs.decision != 'error'
         env:
           GH_TOKEN: ${{ github.token }}
           DECISION: ${{ steps.gate.outputs.decision }}
@@ -152,11 +162,12 @@ jobs:
           PR=$(gh api "repos/$GITHUB_REPOSITORY/pulls" -f title="[$AGENT] improve $COMPONENT ${DELTA:+(+$DELTA)}" -f head="$BRANCH" -f base="${{ github.event.repository.default_branch }}" -F body=@out/pr-body.md --jq .number)
           echo "number=$PR" >> "$GITHUB_OUTPUT"
           echo "url=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/pull/$PR" >> "$GITHUB_OUTPUT"
-          if [ "$DECISION" = "auto-merge" ]; then
+          AUTO_MERGE=$(node -p "require('./factory/components.json').gate.autoMerge === true")
+          if [ "$DECISION" = "auto-merge" ] && [ "$AUTO_MERGE" = "true" ]; then
             gh api -X PUT "repos/$GITHUB_REPOSITORY/pulls/$PR/merge" -f merge_method=squash >/dev/null && echo "merged #$PR" && echo "merged=true" >> "$GITHUB_OUTPUT"
             git push -q origin --delete "$BRANCH" || true
           else
-            gh api "repos/$GITHUB_REPOSITORY/issues/$PR/labels" -f "labels[]=needs-human" >/dev/null || true
+            gh api "repos/$GITHUB_REPOSITORY/issues/$PR/labels" -f "labels[]=needs-review" -f "labels[]=station:$COMPONENT" -f "labels[]=agent:$AGENT" >/dev/null || true
           fi
           # tell each feedback issue for this station what happened, so the DRI sees the loop close
           for n in $(node factory/feedback.mjs "$COMPONENT" out/issues.json || true); do
@@ -173,7 +184,8 @@ jobs:
           kind: attempt
           agent: ${{ matrix.agent }}
           component: ${{ matrix.component }}
-          decision: ${{ steps.gate.outputs.decision || 'reject' }}
+          # score went up but auto-merge is off -> it's waiting in your review queue
+          decision: ${{ (steps.gate.outputs.decision == 'auto-merge' && steps.pr.outputs.merged != 'true' && steps.pr.outputs.number) && 'review' || steps.gate.outputs.decision || 'reject' }}
           delta: ${{ steps.gate.outputs.delta }}
           pr: ${{ steps.pr.outputs.number }}
           url: ${{ steps.pr.outputs.url || format('{0}/{1}/actions/runs/{2}', github.server_url, github.repository, github.run_id) }}

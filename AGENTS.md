@@ -33,6 +33,25 @@ Stations: `simulation` → events → `twin` (floor state) + `agents` (tasks) �
 7. **Zero dependencies.** Plain Node 20+ ESM. Don't add npm packages without a human.
 8. **Explain your change** in one or two sentences at the end (what you changed, why it should help).
 
+## Tickets (how people ask for changes)
+
+Each component is a **department**. Every request is a **ticket** (a GitHub issue labeled `ticket` +
+`station:<dept>`), and every result waits in the DRI's **review queue**. Nothing merges without them.
+
+**If a person is asking you for a change in a local session (Claude Code, Codex CLI):** log it first so it
+shows on the control room, then reference it.
+
+```bash
+npm run ticket -- log ui "make overdue alerts orange" --by claude-code   # or --by codex
+# -> prints the ticket number; put "Closes #<n>" in the PR description
+```
+
+Work the request on a branch, open a PR with `Closes #<n>`, and leave merging to the person.
+If you forget to log it, the PR is turned into a ticket when it opens (department = the component folder it changes).
+**Codex cloud:** if the ticket gave you a prompt, keep the `Closes #<n>` line it asks for.
+When working a ticket for the `ui` department, the live demo in `components/ui/prototype/` is yours to edit
+(background score runs still leave it alone).
+
 ## Commands
 
 ```bash
@@ -41,4 +60,5 @@ npm run score                    # all scorecards -> out/scores/*.json
 npm run score -- agents          # one station
 npm run assemble                 # full pipeline -> dist/index.html (end-of-shift screen)
 npm run dashboard                # local scoreboard -> out/dashboard/index.html
+npm run ticket -- list           # open tickets by department
 ```

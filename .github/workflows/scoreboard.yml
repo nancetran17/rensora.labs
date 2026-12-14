@@ -2,13 +2,14 @@
 #   https://<owner>.github.io/<repo>/        -> agent factory scoreboard
 #   https://<owner>.github.io/<repo>/floor/  -> end-of-shift screen from the current main
 #   https://<owner>.github.io/<repo>/prototype/ -> the ui station's target design (Codex prototype)
+#   https://<owner>.github.io/<repo>/previews/pr-<n>/ -> that review-queue PR's version of the prototype
 name: Scoreboard
 on:
   workflow_run:
-    workflows: [CI, Agents]
+    workflows: [CI, Agents, Tickets]
     types: [completed]
   issues:
-    types: [opened, closed, reopened, labeled]
+    types: [opened, closed, reopened, labeled, unlabeled]
   workflow_dispatch:
 
 permissions:
@@ -42,11 +43,29 @@ jobs:
           mkdir -p out
           gh api "repos/$GITHUB_REPOSITORY/issues?labels=feedback&state=open&per_page=100" > out/issues.json || echo '[]' > out/issues.json
           gh api "repos/$GITHUB_REPOSITORY/pulls?state=open&per_page=100" > out/pulls.json || echo '[]' > out/pulls.json
+          gh api "repos/$GITHUB_REPOSITORY/issues?labels=ticket&state=all&sort=updated&per_page=100" > out/tickets.json || echo '[]' > out/tickets.json
+      - name: Build prototype previews for PRs waiting on review
+        # Only branches in this repo (agent ticket branches), never forks. Files are copied, not run.
+        run: |
+          mkdir -p site/previews
+          node -e "
+            const p = require('./out/pulls.json');
+            for (const x of p) if (x.head.repo && x.head.repo.full_name === process.env.GITHUB_REPOSITORY && (x.labels || []).some(l => l.name === 'needs-review')) console.log(x.number + ' ' + x.head.sha);
+          " > out/review-prs.txt
+          while read -r n sha; do
+            [ -n "$n" ] || continue
+            git fetch -q origin "$sha" 2>/dev/null || git fetch -q origin "pull/$n/head" || continue
+            if git diff --quiet HEAD "$sha" -- components/ui/prototype; then continue; fi
+            mkdir -p "site/previews/pr-$n"
+            git archive "$sha" components/ui/prototype | tar -x --strip-components=3 -C "site/previews/pr-$n"
+            echo "preview pr-$n"
+          done < out/review-prs.txt
       - name: Build site
         run: |
           node factory/assemble.mjs --scenario night --seed 1 || true
           node factory/dashboard.mjs --rows "$RUNNER_TEMP/fd/rows" --out site --no-score \
-            --issues out/issues.json --pulls out/pulls.json --assembly dist/run.json
+            --issues out/issues.json --pulls out/pulls.json --tickets out/tickets.json --assembly dist/run.json \
+            --previews site/previews
           mkdir -p site/floor && cp dist/index.html site/floor/index.html
           mkdir -p site/prototype && cp -r components/ui/prototype/. site/prototype/
       - uses: actions/configure-pages@v6

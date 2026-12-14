@@ -1,0 +1,229 @@
+# Tickets: every request to a department is a GitHub issue labeled "ticket".
+#   new ticket (issue opened)          -> the chosen agent works it on agent/<agent>/<dept>/ticket-<n>
+#   follow-up (a human comments)       -> the agent continues on the same branch
+#   result                             -> a PR labeled needs-review, with a live preview for ui work
+# Nothing merges here. You approve or send back from the review queue in the control room.
+name: Tickets
+on:
+  issues:
+    types: [opened]
+  issue_comment:
+    types: [created]
+  workflow_dispatch:
+    inputs:
+      ticket:
+        description: Ticket (issue) number
+        required: true
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+  id-token: write
+
+jobs:
+  work:
+    # Only real tickets, only humans with write access, never on PR comments or bot comments.
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'issues' && contains(github.event.issue.labels.*.name, 'ticket') && !contains(github.event.issue.labels.*.name, 'logged') &&
+        contains(fromJson('["OWNER","MEMBER","COLLABORATOR"]'), github.event.issue.author_association)) ||
+      (github.event_name == 'issue_comment' && !github.event.issue.pull_request && contains(github.event.issue.labels.*.name, 'ticket') &&
+        !contains(github.event.issue.labels.*.name, 'logged') && github.event.issue.state == 'open' &&
+        github.event.comment.user.type != 'Bot' && contains(fromJson('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association))
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    concurrency:
+      group: ticket-${{ github.event.issue.number || inputs.ticket }}
+      cancel-in-progress: false
+    env:
+      TICKET: ${{ github.event.issue.number || inputs.ticket }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      - name: Read ticket
+        id: t
+        run: |
+          mkdir -p out
+          gh api "repos/$GITHUB_REPOSITORY/issues/$TICKET" > out/issue.json
+          gh api "repos/$GITHUB_REPOSITORY/issues/$TICKET/comments?per_page=100" > out/comments.json
+          node --input-type=module -e "
+            import { readFileSync } from 'node:fs';
+            import { deptOf, agentOf, ticketBranch } from './factory/lib/tickets.mjs';
+            const i = JSON.parse(readFileSync('out/issue.json', 'utf8'));
+            console.log('dept=' + (deptOf(i) || ''));
+            console.log('agent=' + agentOf(i));
+            console.log('branch=' + ticketBranch(i));
+          " >> "$GITHUB_OUTPUT"
+          cat "$GITHUB_OUTPUT"
+
+      - name: Missing department
+        if: steps.t.outputs.dept == ''
+        run: |
+          printf 'Which department is this for? Add a label like `station:ui` (or simulation, twin, agents), then comment to start.\n\n<!-- factory -->\n' > out/c.md
+          gh api "repos/$GITHUB_REPOSITORY/issues/$TICKET/comments" -F body=@out/c.md >/dev/null
+          exit 1
+
+      # Codex in Actions needs a paid OpenAI API key. Without one, Codex tickets go to Codex cloud
+      # (your ChatGPT plan): the ticket gets a ready-to-paste prompt, and the PR Codex opens comes back
+      # to this ticket and your review queue (see pr-intake.yml).
+      - name: Hand Codex tickets to Codex cloud (no API key)
+        id: handoff
+        if: steps.t.outputs.agent == 'codex'
+        env:
+          HAS_KEY: ${{ secrets.OPENAI_API_KEY != '' }}
+        run: |
+          if [ "$HAS_KEY" = "true" ]; then echo "mode=action" >> "$GITHUB_OUTPUT"; exit 0; fi
+          echo "mode=cloud" >> "$GITHUB_OUTPUT"
+          {
+            echo "🧭 **Codex runs on your ChatGPT plan**, so this one goes to Codex cloud. Open [chatgpt.com/codex](https://chatgpt.com/codex), pick this repo, and paste:"
+            echo; echo '```text'
+            echo "Ticket #$TICKET for the ${{ steps.t.outputs.dept }} department of the Rensora agent factory. Read AGENTS.md first."
+            node --input-type=module -e "
+              import { readFileSync } from 'node:fs';
+              import { requestOf, followUps } from './factory/lib/tickets.mjs';
+              const i = JSON.parse(readFileSync('out/issue.json', 'utf8'));
+              const f = followUps(JSON.parse(readFileSync('out/comments.json', 'utf8')));
+              console.log('Request: ' + requestOf(i));
+              for (const x of f) console.log('Follow-up: ' + x.text);
+            "
+            echo "Only edit components/${{ steps.t.outputs.dept }}/ (for ui, the live demo is components/ui/prototype/). Run npm test. Put \"Closes #$TICKET\" in the PR description."
+            echo '```'
+            echo; echo "When Codex opens the PR it lands in your review queue under this ticket."
+            echo; echo '<!-- factory -->'
+          } > out/c.md
+          gh api "repos/$GITHUB_REPOSITORY/issues/$TICKET/comments" -F body=@out/c.md >/dev/null
+          gh api -X POST "repos/$GITHUB_REPOSITORY/issues/$TICKET/labels" -f "labels[]=codex-cloud" >/dev/null || true
+
+      - name: Check out the ticket's branch (continue earlier work) or start from main
+        if: steps.handoff.outputs.mode != 'cloud'
+        env:
+          BRANCH: ${{ steps.t.outputs.branch }}
+        run: |
+          git config user.name "rensora-factory"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git ls-remote --exit-code --heads origin "$BRANCH" >/dev/null; then
+            git fetch -q origin "$BRANCH" && git checkout -q -B "$BRANCH" FETCH_HEAD
+            # pick up anything you approved since; on a conflict, keep going and let review show it
+            git merge -q --no-edit origin/main 2>/dev/null || git merge --abort 2>/dev/null || true
+            echo "continuing on $BRANCH"
+          else
+            git checkout -q -b "$BRANCH"
+          fi
+          node factory/score.mjs --out out/base >/dev/null
+          node factory/ticket-prompt.mjs out/issue.json out/comments.json > out/prompt.md
+          printf '👷 **%s** picked this up ([run](%s/%s/actions/runs/%s)).\n\n<!-- factory -->\n' "${{ steps.t.outputs.agent }}" "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" > out/c.md
+          gh api "repos/$GITHUB_REPOSITORY/issues/$TICKET/comments" -F body=@out/c.md >/dev/null || true
+          gh api -X POST "repos/$GITHUB_REPOSITORY/issues/$TICKET/labels" -f "labels[]=working" >/dev/null || true
+          for l in needs-answer agent-failed; do gh api -X DELETE "repos/$GITHUB_REPOSITORY/issues/$TICKET/labels/$l" >/dev/null 2>&1 || true; done
+
+      - name: Build prompt output
+        if: steps.handoff.outputs.mode != 'cloud'
+        id: prompt
+        run: |
+          { echo 'text<<PROMPT_EOF'; cat out/prompt.md; echo 'PROMPT_EOF'; } >> "$GITHUB_OUTPUT"
+
+      - name: Agent · Claude
+        id: claude
+        if: steps.t.outputs.agent == 'claude'
+        continue-on-error: true
+        uses: anthropics/claude-code-action@v1
+        with:
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          github_token: ${{ github.token }}
+          prompt: ${{ steps.prompt.outputs.text }}
+          claude_args: >-
+            --max-turns 80
+            --model ${{ vars.CLAUDE_MODEL || 'claude-opus-5-5' }}
+            --allowedTools "Read,Edit,Write,Glob,Grep,Bash(npm test),Bash(npm run score:*),Bash(npm run assemble:*),Bash(node:*),Bash(git diff:*),Bash(git status:*),Bash(git log:*)"
+
+      - name: Agent · Codex
+        id: codex
+        if: steps.t.outputs.agent == 'codex' && steps.handoff.outputs.mode == 'action'
+        continue-on-error: true
+        uses: openai/codex-action@v1
+        with:
+          openai-api-key: ${{ secrets.OPENAI_API_KEY }}
+          prompt-file: out/prompt.md
+          output-file: out/agent-note.md
+          permission-profile: ":workspace"
+          codex-args: '["--config", "approval_policy=\"never\""]'
+          model: ${{ vars.CODEX_MODEL }}
+
+      - name: Hand back for review
+        id: pr
+        if: always() && steps.t.outputs.dept != '' && steps.handoff.outputs.mode != 'cloud'
+        env:
+          AGENT: ${{ steps.t.outputs.agent }}
+          DEPT: ${{ steps.t.outputs.dept }}
+          BRANCH: ${{ steps.t.outputs.branch }}
+          AGENT_OUTCOME: ${{ steps.claude.outcome || steps.codex.outcome }}
+          EXEC_FILE: ${{ steps.claude.outputs.execution_file }}
+        run: |
+          set -uo pipefail
+          gh api -X DELETE "repos/$GITHUB_REPOSITORY/issues/$TICKET/labels/working" >/dev/null 2>&1 || true
+          if [ "$AGENT" = claude ] && [ -f "$EXEC_FILE" ]; then
+            node -e "const x=require(process.argv[1]);const r=[].concat(x).reverse().find(m=>m.type==='result');if(r&&r.result)require('fs').writeFileSync('out/agent-note.md',r.result)" "$EXEC_FILE" || true
+          fi
+          comment() { printf '%s\n\n<!-- factory -->\n' "$1" > out/c.md; gh api "repos/$GITHUB_REPOSITORY/issues/$TICKET/comments" -F body=@out/c.md >/dev/null || true; }
+          if [ "$AGENT_OUTCOME" = "failure" ]; then
+            comment "⚠️ **$AGENT** couldn't run: $(head -c 400 out/agent-note.md 2>/dev/null || echo 'see the run log') ([run]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID)). Comment again to retry."
+            gh api -X POST "repos/$GITHUB_REPOSITORY/issues/$TICKET/labels" -f "labels[]=agent-failed" >/dev/null || true
+            echo "decision=error" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          git status --porcelain --untracked-files=all | sed -E 's/^.. //; s/.* -> //' > out/changed.txt
+          if ! grep -q . out/changed.txt; then
+            comment "💬 **$AGENT** didn't change anything: $(cat out/agent-note.md 2>/dev/null || echo 'no note'). Reply here to clarify and it will try again."
+            gh api -X POST "repos/$GITHUB_REPOSITORY/issues/$TICKET/labels" -f "labels[]=needs-answer" >/dev/null || true
+            echo "decision=question" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          node factory/score.mjs --out out/scores >/dev/null || true
+          node factory/gate.mjs --base out/base --head out/scores --changed out/changed.txt --branch "$BRANCH" --json out/decision.json --md out/gate.md >/dev/null || true
+          git config user.name "rensora-factory ($AGENT)"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A -- . ':!out' ':!dist'
+          git commit -qm "[$DEPT] ticket #$TICKET: $(gh api "repos/$GITHUB_REPOSITORY/issues/$TICKET" --jq .title | head -c 60)" -m "$(head -c 2000 out/agent-note.md 2>/dev/null || true)" -m "Agent: $AGENT" -m "Refs #$TICKET"
+          git push -q -u origin "$BRANCH"
+          PR=$(gh api "repos/$GITHUB_REPOSITORY/pulls?head=${GITHUB_REPOSITORY_OWNER}:$BRANCH&state=open" --jq '.[0].number // empty')
+          {
+            echo "Ticket #$TICKET · **$AGENT** in the **$DEPT** department. Closes #$TICKET"
+            echo; echo "**Agent's note:**"; echo; sed 's/^/> /' out/agent-note.md 2>/dev/null || echo "> (none)"
+            echo; cat out/gate.md 2>/dev/null
+          } > out/pr-body.md
+          if [ -z "$PR" ]; then
+            TITLE=$(gh api "repos/$GITHUB_REPOSITORY/issues/$TICKET" --jq .title)
+            PR=$(gh api "repos/$GITHUB_REPOSITORY/pulls" -f title="$TITLE" -f head="$BRANCH" -f base="${{ github.event.repository.default_branch }}" -F body=@out/pr-body.md --jq .number)
+          else
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/pulls/$PR" -F body=@out/pr-body.md >/dev/null
+          fi
+          gh api "repos/$GITHUB_REPOSITORY/issues/$PR/labels" -f "labels[]=needs-review" -f "labels[]=station:$DEPT" -f "labels[]=agent:$AGENT" >/dev/null || true
+          PREVIEW=""
+          if grep -q '^components/ui/prototype/' out/changed.txt || git diff --name-only origin/main...HEAD | grep -q '^components/ui/prototype/'; then
+            PREVIEW=" · preview: https://${GITHUB_REPOSITORY_OWNER}.github.io/${GITHUB_REPOSITORY#*/}/previews/pr-$PR/ (ready in a minute or two)"
+          fi
+          comment "✅ Ready for your review in #$PR$PREVIEW. Approve or send back from the control room, or reply here with the next change."
+          echo "decision=review" >> "$GITHUB_OUTPUT"
+          echo "number=$PR" >> "$GITHUB_OUTPUT"
+          echo "url=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/pull/$PR" >> "$GITHUB_OUTPUT"
+          echo "delta=$(node -p "(require('./out/decision.json').rows.find(r=>r.id===process.env.DEPT)||{}).delta ?? ''" 2>/dev/null)" >> "$GITHUB_OUTPUT"
+
+      - name: Record on the scoreboard
+        if: always() && steps.t.outputs.dept != '' && steps.handoff.outputs.mode != 'cloud'
+        uses: ./.github/actions/record-row
+        with:
+          kind: attempt
+          scores: ${{ steps.pr.outputs.decision == 'review' && 'out/scores' || 'out/base' }}
+          agent: ${{ steps.t.outputs.agent }}
+          component: ${{ steps.t.outputs.dept }}
+          decision: ${{ steps.pr.outputs.decision || 'error' }}
+          delta: ${{ steps.pr.outputs.delta }}
+          pr: ${{ steps.pr.outputs.number }}
+          url: ${{ steps.pr.outputs.url || format('{0}/{1}/actions/runs/{2}', github.server_url, github.repository, github.run_id) }}
+          note: out/agent-note.md

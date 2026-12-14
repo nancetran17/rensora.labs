@@ -58,5 +58,54 @@ export function sampleData(components) {
       { number: 44, title: '[claude] improve ui (+1.4)', url: null, ref: 'agent/claude/ui/456', createdAt: new Date(t - 2 * 3600e3).toISOString() },
     ],
     assembly: { scenario: 'night', seed: 1, events: 346, tasks: 61, stat: 3, problems: [] },
+    ...sampleTickets(t),
   };
+}
+
+// Sample tickets across the four departments, in every state the board shows.
+function sampleTickets(t) {
+  const iso = (h) => new Date(t - h * 3600e3).toISOString();
+  const T = [
+    // [n, dept, agent, request, status, hoursAgo, comments]
+    [51, 'ui', 'claude', 'Make overdue tasks orange on the bed cards', 'review', 3, 3],
+    [52, 'ui', 'codex', 'Show a small vitals sparkline when you hover a room', 'working', 1, 1],
+    [53, 'ui', 'claude', 'Bigger room numbers; nurses read them from across the hall', 'queued', 0.2, 0],
+    [48, 'ui', 'codex', 'Move the shift clock to the top right', 'done', 26, 4],
+    [54, 'agents', 'claude', 'Stop paging twice for the same patient within 10 minutes', 'review', 5, 2],
+    [55, 'agents', 'codex', 'Suggest who should take a new admit based on current load', 'question', 4, 2],
+    [49, 'twin', 'claude', 'Track which beds are being cleaned (turnover state)', 'done', 30, 3],
+    [56, 'twin', 'codex', 'Keep the last 6 hours of vitals per patient for trends', 'working', 0.5, 1],
+    [57, 'simulation', 'claude', 'Add a discharge rush between 10am and noon on the day shift', 'review', 2, 2],
+    [58, 'simulation', 'claude-code', 'Seeded call-light storms after med pass (done locally)', 'logged', 6, 0],
+  ];
+  const tickets = [], pulls = [];
+  let pr = 60;
+  for (const [n, dept, agent, req, st, h, comments] of T) {
+    const labels = ['ticket', `station:${dept}`, `agent:${agent}`];
+    if (st === 'working') labels.push('working');
+    if (st === 'question') labels.push('needs-answer');
+    if (st === 'logged') labels.push('logged');
+    tickets.push({
+      number: n, title: `[${dept}] ${req}`, body: `### Department\n\n${dept}\n\n### Agent\n\n${agent}\n\n### Request\n\n${req}\n`,
+      state: st === 'done' ? 'closed' : 'open', state_reason: st === 'done' ? 'completed' : null, labels: labels.map((name) => ({ name })),
+      html_url: null, comments, created_at: iso(h + 1), updated_at: iso(h), closed_at: st === 'done' ? iso(h) : null, user: { login: 'nancetran17' },
+    });
+    if (st === 'review') {
+      pulls.push({
+        number: ++pr, title: `[${dept}] ${req}`, state: 'open', draft: false, merged_at: null, html_url: null, created_at: iso(h), updated_at: iso(h),
+        body: `Ticket #${n} · **${agent}** in the **${dept}** department. Closes #${n}\n\n**Agent's note:**\n\n> ${{
+          ui: 'Overdue tasks now get an orange edge and an "overdue 12m" tag on the bed card; colors pass contrast on the dark floor.',
+          agents: 'Repeat pages for the same patient inside 10 minutes fold into the first alert; recall unchanged, alert precision up.',
+          simulation: 'Day shift now writes 6 to 9 discharge orders between 10:00 and 12:00, seeded, so the rush is the same every run.',
+        }[dept]}\n`,
+        labels: ['needs-review', `station:${dept}`, `agent:${agent}`].map((name) => ({ name })), head: { ref: `agent/${agent}/${dept}/ticket-${n}`, sha: 'sample' }, user: { login: 'github-actions[bot]' },
+      });
+    }
+  }
+  pulls.push({
+    number: 59, title: '[codex] improve agents (+3.2)', state: 'open', draft: false, merged_at: null, html_url: null, created_at: iso(8), updated_at: iso(8),
+    body: "Automated improvement attempt by **codex** on the **agents** station.\n\n**Agent's note:**\n\n> Weigh respiratory rate with SpO2 before raising a rapid-assessment task.\n",
+    labels: ['needs-review', 'station:agents', 'agent:codex'].map((name) => ({ name })), head: { ref: 'agent/codex/agents/789', sha: 'sample' }, user: { login: 'github-actions[bot]' },
+  });
+  return { tickets, pulls, previews: [61] };
 }

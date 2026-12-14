@@ -61,7 +61,8 @@ export function decide({ base, head, changed, branch }) {
 
 export function toMarkdown(d) {
   const icon = { 'auto-merge': '🟢', 'needs-human': '🟡', reject: '🔴' }[d.decision];
-  const lines = [`### ${icon} Factory gate: **${d.decision}**`, ''];
+  const label = d.decision === 'auto-merge' && registry.gate.autoMerge !== true ? 'score up, ready for your review' : d.decision;
+  const lines = [`### ${icon} Factory gate: **${label}**`, ''];
   if (d.agent) lines.push(`Agent **${d.agent}** working on **${d.target}**`, '');
   lines.push('| Station | Before | After | Change |', '|---|---:|---:|---:|');
   for (const r of d.rows) lines.push(`| ${r.id}${r.id === d.target ? ' ⭐' : ''} | ${r.base ?? 'n/a'} | ${r.head} | ${r.delta === null ? 'n/a' : (r.delta > 0 ? '+' : '') + r.delta} |`);
