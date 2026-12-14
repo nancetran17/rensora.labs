@@ -1,0 +1,53 @@
+name: Record scoreboard row
+description: Writes one scoreboard row (factory/record.mjs) and pushes it to the factory-data branch.
+inputs:
+  kind: { description: "main | attempt", required: true }
+  scores: { description: "Directory with scorecards", default: out/scores }
+  agent: { description: "Agent name", default: "" }
+  component: { description: "Station", default: "" }
+  pr: { description: "PR number", default: "" }
+  url: { description: "Link for the row", default: "" }
+  decision: { description: "Gate decision", default: "" }
+  delta: { description: "Score change on the target station", default: "" }
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        KIND: ${{ inputs.kind }}
+        SCORES: ${{ inputs.scores }}
+        AGENT: ${{ inputs.agent }}
+        COMPONENT: ${{ inputs.component }}
+        PR: ${{ inputs.pr }}
+        URL: ${{ inputs.url }}
+        DECISION: ${{ inputs.decision }}
+        DELTA: ${{ inputs.delta }}
+      run: |
+        set -euo pipefail
+        ROWS=$(mktemp -d "$RUNNER_TEMP/rows.XXXX")
+        args=(--rows "$ROWS" --scores "$SCORES" --kind "$KIND" --sha "$GITHUB_SHA")
+        [ -n "$AGENT" ] && args+=(--agent "$AGENT")
+        [ -n "$COMPONENT" ] && args+=(--component "$COMPONENT")
+        [ -n "$PR" ] && args+=(--pr "$PR")
+        [ -n "$URL" ] && args+=(--url "$URL")
+        [ -n "$DECISION" ] && args+=(--decision "$DECISION")
+        [ -n "$DELTA" ] && args+=(--delta "$DELTA")
+        node factory/record.mjs "${args[@]}"
+        git config --global user.name "rensora-factory"
+        git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
+        FD="$RUNNER_TEMP/factory-data"
+        for attempt in 1 2 3 4 5; do
+          rm -rf "$FD"; git worktree prune
+          if git fetch -q origin factory-data 2>/dev/null; then
+            git worktree add -q --detach "$FD" FETCH_HEAD
+          else
+            git worktree add -q --detach "$FD"
+            (cd "$FD" && git checkout -q --orphan factory-data-new && (git rm -rfq . || true) && git clean -fdxq)
+          fi
+          mkdir -p "$FD/rows" && cp "$ROWS"/*.json "$FD/rows/"
+          if (cd "$FD" && git add rows && git commit -qm "factory: record $KIND row" && git push -q origin HEAD:refs/heads/factory-data); then
+            echo "row pushed to factory-data"; exit 0
+          fi
+          sleep $((attempt * 4))
+        done
+        echo "::warning::could not push scoreboard row"; exit 0

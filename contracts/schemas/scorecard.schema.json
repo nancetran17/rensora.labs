@@ -1,0 +1,14 @@
+{
+  "$id": "scorecard.schema.json",
+  "title": "Scorecard",
+  "description": "What every component's eval emits. The factory compares these to decide auto-merge.",
+  "type": "object",
+  "required": ["component", "version", "score", "metrics"],
+  "properties": {
+    "component": { "type": "string" },
+    "version": { "type": "integer", "description": "Bump when the eval itself changes, so old scores are not compared to new ones" },
+    "score": { "type": "number", "minimum": 0, "maximum": 100 },
+    "metrics": { "type": "object" },
+    "notes": { "type": "array" }
+  }
+}

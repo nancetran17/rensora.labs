@@ -1,0 +1,17 @@
+{
+  "$id": "event.schema.json",
+  "title": "Event",
+  "description": "Something that happened on the floor. Events are the only thing that crosses from the simulation to everything else.",
+  "type": "object",
+  "required": ["id", "t", "type"],
+  "additionalProperties": false,
+  "properties": {
+    "id": { "type": "string", "pattern": "^E-\\d+$" },
+    "t": { "type": "number", "minimum": 0, "description": "Minute since shift start" },
+    "type": { "enum": ["vitals", "call_light", "med_due", "admit", "discharge_order", "discharge", "bed_status", "nurse_assign", "fall_risk"] },
+    "bedId": { "type": ["string", "null"] },
+    "patientId": { "type": ["string", "null"] },
+    "nurseId": { "type": ["string", "null"] },
+    "payload": { "type": "object", "description": "Type-specific data, see contracts/README.md" }
+  }
+}

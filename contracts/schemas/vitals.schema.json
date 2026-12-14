@@ -1,0 +1,15 @@
+{
+  "$id": "vitals.schema.json",
+  "title": "Vitals",
+  "description": "One set of vital signs. Units: hr bpm, rr breaths/min, spo2 %, sbp mmHg, temp Celsius.",
+  "type": "object",
+  "required": ["hr", "rr", "spo2", "sbp", "temp"],
+  "additionalProperties": false,
+  "properties": {
+    "hr": { "type": "number", "minimum": 20, "maximum": 250 },
+    "rr": { "type": "number", "minimum": 4, "maximum": 60 },
+    "spo2": { "type": "number", "minimum": 50, "maximum": 100 },
+    "sbp": { "type": "number", "minimum": 50, "maximum": 260 },
+    "temp": { "type": "number", "minimum": 33, "maximum": 42.5 }
+  }
+}

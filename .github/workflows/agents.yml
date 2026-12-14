@@ -1,0 +1,174 @@
+# The improvement loop. Each (agent, station) pair: score -> let the agent try one improvement ->
+# score again -> gate. Better = auto-merged. Unclear = PR for a human. Worse = thrown away.
+# Every attempt is recorded on the scoreboard, so you can see which agents actually help.
+#
+# Run it by hand: Actions tab -> Agents -> Run workflow (pick agent + station).
+# Run it on a schedule: set the repo variable FACTORY_SCHEDULE = on (every 6 hours).
+name: Agents
+on:
+  schedule:
+    - cron: "17 */6 * * *"
+  workflow_dispatch:
+    inputs:
+      agent:
+        description: Which agent
+        type: choice
+        options: [both, claude, codex]
+        default: both
+      component:
+        description: Which station
+        type: choice
+        options: [all, simulation, twin, agents, ui]
+        default: all
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+  id-token: write
+
+jobs:
+  plan:
+    if: github.event_name == 'workflow_dispatch' || vars.FACTORY_SCHEDULE == 'on'
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: plan
+        env:
+          HAS_CLAUDE: ${{ secrets.ANTHROPIC_API_KEY != '' || secrets.CLAUDE_CODE_OAUTH_TOKEN != '' }}
+          HAS_CODEX: ${{ secrets.OPENAI_API_KEY != '' }}
+          AGENT: ${{ inputs.agent || 'both' }}
+          COMPONENT: ${{ inputs.component || 'all' }}
+        run: echo "matrix=$(node factory/plan.mjs "$AGENT" "$COMPONENT")" >> "$GITHUB_OUTPUT"
+
+  improve:
+    needs: plan
+    if: fromJson(needs.plan.outputs.matrix).include[0] != null
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix: ${{ fromJson(needs.plan.outputs.matrix) }}
+    # two agents never work the same station at once; they take turns
+    concurrency:
+      group: station-${{ matrix.component }}
+      cancel-in-progress: false
+    env:
+      AGENT: ${{ matrix.agent }}
+      COMPONENT: ${{ matrix.component }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      - name: Score before
+        run: node factory/score.mjs --out out/base
+
+      - name: Build prompt
+        id: prompt
+        run: |
+          node factory/prompt.mjs "$COMPONENT" out/base > out/prompt.md
+          { echo 'text<<PROMPT_EOF'; cat out/prompt.md; echo 'PROMPT_EOF'; } >> "$GITHUB_OUTPUT"
+
+      - name: Agent · Claude
+        id: claude
+        if: matrix.agent == 'claude'
+        continue-on-error: true
+        uses: anthropics/claude-code-action@v1
+        with:
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          github_token: ${{ github.token }}
+          prompt: ${{ steps.prompt.outputs.text }}
+          claude_args: >-
+            --max-turns 60
+            --model ${{ vars.CLAUDE_MODEL || 'claude-opus-5-5' }}
+            --allowedTools "Read,Edit,Write,Glob,Grep,Bash(npm test),Bash(npm run score:*),Bash(npm run assemble:*),Bash(node:*),Bash(git diff:*),Bash(git status:*),Bash(git checkout -- :*)"
+
+      - name: Agent · Codex
+        id: codex
+        if: matrix.agent == 'codex'
+        continue-on-error: true
+        uses: openai/codex-action@v1
+        with:
+          openai-api-key: ${{ secrets.OPENAI_API_KEY }}
+          prompt-file: out/prompt.md
+          output-file: out/agent-note.md
+          permission-profile: ":workspace"
+          model: ${{ vars.CODEX_MODEL }}
+
+      - name: What changed
+        id: diff
+        run: |
+          git status --porcelain --untracked-files=all | sed -E 's/^.. //; s/.* -> //' > out/changed.txt
+          cat out/changed.txt
+          echo "count=$(grep -c . out/changed.txt || true)" >> "$GITHUB_OUTPUT"
+          if [ "$AGENT" = claude ] && [ -f "${{ steps.claude.outputs.execution_file }}" ]; then
+            node -e "const x=require(process.argv[1]);const r=[].concat(x).reverse().find(m=>m.type==='result');if(r&&r.result)require('fs').writeFileSync('out/agent-note.md',r.result)" "${{ steps.claude.outputs.execution_file }}" || true
+          fi
+
+      - name: Score after + gate
+        id: gate
+        run: |
+          node factory/score.mjs --out out/scores || true
+          node factory/gate.mjs --base out/base --head out/scores --changed out/changed.txt \
+            --branch "agent/$AGENT/$COMPONENT/$GITHUB_RUN_ID" --json out/decision.json --md out/comment.md
+          echo "decision=$(node -p "require('./out/decision.json').decision")" >> "$GITHUB_OUTPUT"
+          echo "delta=$(node -p "(require('./out/decision.json').rows.find(r=>r.id===process.env.COMPONENT)||{}).delta ?? ''")" >> "$GITHUB_OUTPUT"
+          cat out/comment.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Open PR (and merge if the gate says so)
+        id: pr
+        if: steps.diff.outputs.count != '0' && steps.gate.outputs.decision != 'reject'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DECISION: ${{ steps.gate.outputs.decision }}
+          DELTA: ${{ steps.gate.outputs.delta }}
+        run: |
+          set -euo pipefail
+          BRANCH="agent/$AGENT/$COMPONENT/$GITHUB_RUN_ID"
+          git config user.name "rensora-factory ($AGENT)"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -b "$BRANCH"
+          git add -A -- . ':!out' ':!dist'
+          git commit -qm "[$AGENT] improve $COMPONENT (score ${DELTA:+$DELTA})" -m "$(head -c 2000 out/agent-note.md 2>/dev/null || true)" -m "Agent: $AGENT"
+          git push -q origin "$BRANCH"
+          {
+            echo "Automated improvement attempt by **$AGENT** on the **$COMPONENT** station ([run]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID))."
+            echo; echo "**Agent's note:**"; echo; sed 's/^/> /' out/agent-note.md 2>/dev/null || echo "> (none)"
+            echo; cat out/comment.md
+          } > out/pr-body.md
+          PR=$(gh api "repos/$GITHUB_REPOSITORY/pulls" -f title="[$AGENT] improve $COMPONENT ${DELTA:+(+$DELTA)}" -f head="$BRANCH" -f base="${{ github.event.repository.default_branch }}" -F body=@out/pr-body.md --jq .number)
+          echo "number=$PR" >> "$GITHUB_OUTPUT"
+          echo "url=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/pull/$PR" >> "$GITHUB_OUTPUT"
+          if [ "$DECISION" = "auto-merge" ]; then
+            gh api -X PUT "repos/$GITHUB_REPOSITORY/pulls/$PR/merge" -f merge_method=squash >/dev/null && echo "merged #$PR" && echo "merged=true" >> "$GITHUB_OUTPUT"
+            git push -q origin --delete "$BRANCH" || true
+          else
+            gh api "repos/$GITHUB_REPOSITORY/issues/$PR/labels" -f "labels[]=needs-human" >/dev/null || true
+          fi
+
+      - name: Record attempt on the scoreboard
+        if: always()
+        uses: ./.github/actions/record-row
+        with:
+          kind: attempt
+          agent: ${{ matrix.agent }}
+          component: ${{ matrix.component }}
+          decision: ${{ steps.gate.outputs.decision || 'reject' }}
+          delta: ${{ steps.gate.outputs.delta }}
+          pr: ${{ steps.pr.outputs.number }}
+          url: ${{ steps.pr.outputs.url || format('{0}/{1}/actions/runs/{2}', github.server_url, github.repository, github.run_id) }}
+
+      # Merges made with the workflow token don't trigger CI on main, so record the new main score here.
+      - name: Record new main score
+        if: steps.pr.outputs.merged == 'true'
+        uses: ./.github/actions/record-row
+        with:
+          kind: main
