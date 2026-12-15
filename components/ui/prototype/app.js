@@ -325,7 +325,6 @@ function askBar() {
         : floorQs();
   return (
     '<form onsubmit="event.preventDefault();ask(this.q.value)">' +
-    icon("activity") +
     '<input name="q" autocomplete="off" aria-label="Ask Rensora"' +
     (onFloor() && !room && !chatting() ? ' onfocus="openChat()"' : "") +
     ' value="' +
