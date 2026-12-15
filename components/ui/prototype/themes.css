@@ -270,3 +270,12 @@ body[data-theme] .hero .pickmenu button:hover { background: color-mix(in srgb, v
 @media (min-width: 761px) {
   body[data-theme] .floorview.chatleft .tools { left: 3%; translate: 0 0; align-items: flex-start; padding-top: calc(var(--s7, 48px) + 44px); }
 }
+/* one top line: building/floor picker, filters, sources, all on the same centre line */
+.floorview .srctop { position: absolute; top: 0; right: 3%; z-index: 8; display: flex; align-items: center; height: 38px; }
+@media (min-width: 761px) {
+  .floorview .srctop { top: var(--s7, 48px); }
+  body[data-theme] .floorview .asktop .hero .eyebrow { min-height: 38px; align-items: center; }
+  body[data-theme] .floorview.chatleft .tools { padding-top: calc(var(--s7, 48px) + 50px); }
+}
+@media (max-width: 760px) { .floorview .srctop { top: var(--s4); } }
+body[data-theme] .floorview .srctop .sources { align-self: center; }

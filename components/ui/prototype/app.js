@@ -2229,7 +2229,8 @@ function render() {
             .join("") +
           "</div>") +
       (onFloor() ? "" : pinned()) +
-      '</div><div class="stage">' +
+      "</div>" + (onFloor() && !room ? '<div class="srctop">' + feedStrip() + "</div>" : "") +
+      '<div class="stage">' +
       floor() +
       (onFloor() && !room ? '<div class="feedline" aria-live="polite"></div><div class="dial" role="slider" aria-label="Turn the floor" title="Drag around to turn the floor · double-click to straighten" style="--rz:' + rotZ + 'deg"><i></i></div>' : "") +
       '</div><div class="bottom">' +
@@ -2241,7 +2242,7 @@ function render() {
           b(icon("minus"), "zoom=Math.max(.6,zoom-.2);render()") +
           b(icon("maximize"), "zoom=1;panX=panY=rotZ=tilt=0;render()") +
           "</div>") +
-      (onFloor() ? feedStrip() : "") +
+      (onFloor() && room ? feedStrip() : "") +
       "</div></div>" +
       (onFloor() && !sideOpen() ? "" : "<aside>" + sidebar() + "</aside>") +
       "</div>";
