@@ -8,7 +8,7 @@
   "properties": {
     "id": { "type": "string" },
     "t": { "type": "number", "minimum": 0, "description": "Minute since shift start when created" },
-    "kind": { "enum": ["rapid_assessment", "answer_call_light", "give_med", "bed_turnover", "admit_prep", "discharge_prep", "rebalance_assignment", "fall_check", "other"] },
+    "kind": { "enum": ["rapid_assessment", "answer_call_light", "give_med", "bed_turnover", "admit_prep", "discharge_prep", "rebalance_assignment", "fall_check", "todo", "other"] },
     "priority": { "enum": ["stat", "urgent", "routine", "low"] },
     "bedId": { "type": ["string", "null"] },
     "patientId": { "type": ["string", "null"] },
@@ -17,6 +17,9 @@
     "source": { "enum": ["agent", "human", "sim"] },
     "agent": { "type": "string", "description": "Which agent produced it, when source = agent" },
     "status": { "enum": ["suggested", "approved", "declined", "done"], "description": "Agents create tasks as suggested; a human moves them on with task_action events. Missing = suggested" },
-    "dueT": { "type": ["number", "null"], "minimum": 0, "description": "Minute since shift start it should be done by (drives reminders)" }
+    "dueT": { "type": ["number", "null"], "minimum": 0, "description": "Minute since shift start it should be done by (drives reminders)" },
+    "channel": { "enum": ["self", "email", "sms", "chat", "voice", "video", "ehr", "floor"], "description": "Where the work came from (the To-Do view shows it). Missing = floor" },
+    "sourceEventId": { "type": "string", "description": "The event (usually a message) this task was made from" },
+    "evidence": { "type": "string", "description": "Plain-language proof a todo was done, e.g. 'Voice capture 2:14 AM: \"pain meds given in 12\"'" }
   }
 }

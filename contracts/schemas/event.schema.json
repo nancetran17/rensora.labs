@@ -8,7 +8,7 @@
   "properties": {
     "id": { "type": "string", "pattern": "^E-\\d+$" },
     "t": { "type": "number", "minimum": 0, "description": "Minute since shift start" },
-    "type": { "enum": ["vitals", "call_light", "med_due", "admit", "discharge_order", "discharge", "bed_status", "nurse_assign", "fall_risk", "nurse_absent", "nurse_arrive", "order", "task_action"] },
+    "type": { "enum": ["vitals", "call_light", "med_due", "admit", "discharge_order", "discharge", "bed_status", "nurse_assign", "fall_risk", "nurse_absent", "nurse_arrive", "order", "task_action", "message"] },
     "bedId": { "type": ["string", "null"] },
     "patientId": { "type": ["string", "null"] },
     "nurseId": { "type": ["string", "null"] },
