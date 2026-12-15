@@ -2597,9 +2597,39 @@ function hero() {
     line = line.replace("<em>", '<em class="calm">');
   return (
     '<div class="hero"><div class="eyebrow">' + (tv == null ? '<i class="pulse"></i>' : "") +
-    "5 West · Med-Surg · " + when + "</div></div>"
+    placePicker() + '<span class="when">' + when + "</span></div></div>"
   );
 }
+// Pick the building, then the floor to see. Only 5 West is wired to the simulation in this demo.
+const buildings = [
+  { name: "West Tower", floors: [["3", "ICU"], ["4", "Step-down"], ["5", "Med-Surg", true], ["6", "Oncology"]] },
+  { name: "East Tower", floors: [["2", "Labor & Delivery"], ["3", "Pediatrics"], ["4", "Med-Surg"]] },
+  { name: "North Pavilion", floors: [["1", "Emergency"], ["2", "Surgery"]] },
+];
+let picker = null, pickB = 0;
+function placePicker() {
+  let menu = "";
+  if (picker === "b")
+    menu = '<div class="pickmenu" role="menu">' + buildings.map((x, i) =>
+      '<button role="menuitem" class="' + (i === pickB ? "on" : "") + '" onclick="event.stopPropagation();pickB=' + i + ';picker=\'f\';render()">' +
+      "<span>" + x.name + "</span>" + (i === pickB ? icon("check") : "") + "</button>").join("") + "</div>";
+  if (picker === "f")
+    menu = '<div class="pickmenu" role="menu"><div class="pickhead">' + buildings[pickB].name + "</div>" + buildings[pickB].floors.map((f) =>
+      '<button role="menuitem" class="' + (f[2] ? "on" : "off") + '" onclick="event.stopPropagation();pickFloor(' + !!f[2] + ')">' +
+      "<span><b>" + f[0] + "</b>" + f[1] + "</span>" + (f[2] ? icon("check") : "<small>Not connected</small>") + "</button>").join("") + "</div>";
+  let fl = pickB === 0 ? "Floor 5 · Med-Surg" : "Pick a floor";
+  return '<span class="picker">' +
+    '<button class="pick" aria-haspopup="menu" aria-expanded="' + (picker === "b") + '" onclick="event.stopPropagation();picker=picker===\'b\'?null:\'b\';render()">' + buildings[pickB].name + icon("chevron-down") + "</button>" + '<span class="sep">·</span>' +
+    '<button class="pick" aria-haspopup="menu" aria-expanded="' + (picker === "f") + '" onclick="event.stopPropagation();picker=picker===\'f\'?null:\'f\';render()">' + fl + icon("chevron-down") + "</button>" +
+    menu + "</span>";
+}
+function pickFloor(ok) {
+  picker = null;
+  if (!ok) { pickB = 0; toast("Only Floor 5 Med-Surg is connected in this demo"); }
+  render();
+}
+document.addEventListener("click", (e) => { if (picker && !e.target.closest?.(".picker")) { picker = null; if (pickB !== 0) pickB = 0; render(); } });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && picker) { picker = null; pickB = 0; render(); } });
 // What happened / is scheduled during the shift, for the timeline under the map.
 function marks() {
   let start = shiftStart(),
