@@ -90,3 +90,289 @@ body[data-theme] select { appearance: none; padding-right: var(--s6);
 body[data-theme] .card, body[data-theme] dialog { border-radius: var(--r-md); }
 body[data-theme] .tabs { gap: var(--s1); }
 body[data-theme] .tabs svg { display: none; }
+
+/* ---- Floor view: ask, where you are, and the view switch on the left; the floor gets the rest ---- */
+body[data-theme] .floorview .tools { padding: var(--s4) 3% 0; display: flex; flex-direction: column; align-items: flex-start; gap: var(--s3); }
+body[data-theme] .floorview .tabs { margin-top: 0; padding: 3px; gap: 2px; border-radius: var(--r-full); background: var(--soft); }
+body[data-theme] .floorview .tabs button { padding: 6px var(--s4); color: var(--muted); }
+body[data-theme] .floorview .tabs .on { background: var(--paper); color: var(--ink); box-shadow: 0 1px 2px #0000000f; }
+body[data-theme].night .floorview .tabs .on { background: #f6f3ec; color: #2d2c2a; }
+body[data-theme] .floorview .tabs b { font-weight: 500; color: var(--alert); margin-left: 6px; }
+.hero { pointer-events: none; }
+.hero .eyebrow { font-size: var(--t-xs); letter-spacing: var(--track-caps); text-transform: uppercase; color: var(--muted);
+  display: flex; align-items: center; gap: var(--s2); }
+.hero .pulse { width: 6px; height: 6px; border-radius: var(--r-full); background: var(--alert); animation: blink 2.4s var(--ease) infinite; }
+body[data-theme] .hero .sub { margin: var(--s1) 0 0; font-size: var(--t-sm); color: var(--muted); }
+body[data-theme].night .floorview .asktop form { background: #1a2337d9; backdrop-filter: blur(16px); }
+body[data-theme].night .floorview .asktop form button, body[data-theme].night .chatask form button { background: #2d2c2a; color: #faf9f6; }
+/* the floor sits below the top-left controls instead of under them */
+body[data-theme] .floorview .stage { inset: 24% 2% 15%; }
+body[data-theme] .floorview .map { width: min(100%, calc(58dvh * 1.776)); }
+
+/* Chat on the left: asking opens a conversation panel, the floor stays whole on the right */
+.layout.chatleft { grid-template-columns: clamp(340px, 28vw, 460px) minmax(0, 1fr); }
+.layout.chatleft aside { order: -1; }
+body[data-theme] .layout.chatleft:not(.full) aside { margin: var(--s5) 0 var(--s5) var(--s5); }
+.chatleft .canvas .asktop form { display: none; }
+.chat { display: flex; flex-direction: column; gap: var(--s4); flex: 1; }
+.chat .you { align-self: flex-end; max-width: 85%; padding: var(--s2) var(--s4); border-radius: var(--r-md) var(--r-md) var(--r-xs) var(--r-md);
+  background: var(--ink); color: var(--paper); font-size: var(--t-md); }
+.chat .rensora { display: flex; flex-direction: column; gap: var(--s3); }
+.chatask { position: sticky; bottom: 0; padding-top: var(--s3); background: var(--paper); }
+body[data-theme] .chatask form { width: 100%; max-width: none; margin: 0; box-shadow: none; }
+.chatask #suggest { top: auto; bottom: calc(100% + var(--s2)); }
+
+/* Sources panel */
+body[data-theme] button.sources { background: transparent; border: 0; padding: var(--s1) var(--s2); color: var(--muted); gap: 6px; }
+body[data-theme] button.sources:hover { color: var(--ink); background: var(--soft); }
+.srcs { list-style: none; margin: 0; padding: 0; }
+.src { display: flex; align-items: center; gap: var(--s3); padding: var(--s3) 0; border-top: 1px solid var(--line); }
+.src svg { color: var(--muted); }
+.src div { flex: 1; display: flex; flex-direction: column; }
+.src b { font-weight: 500; }
+.src small { font-size: var(--t-sm); }
+.src .live-dot { width: 7px; height: 7px; border-radius: var(--r-full); background: var(--calm); }
+
+/* Hairline timeline and one quiet sources line */
+body[data-theme] .floorview .bottom { bottom: var(--s5); left: var(--s7); right: var(--s7); flex-wrap: nowrap; gap: var(--s5); }
+body[data-theme] .floorview .timeline { max-width: none; flex: 1; border: 0; padding-top: 0; }
+body[data-theme] .floorview .timeline .track input { opacity: 0; }
+body[data-theme] .floorview .timeline .track:before { height: 1px; background: color-mix(in srgb, var(--muted) 40%, transparent); }
+body[data-theme] .floorview .timeline .track i { width: 5px; height: 5px; top: 8px; border-radius: var(--r-full); }
+body[data-theme] .floorview .timeline .track .now { width: 1px; height: 11px; top: 5px; background: var(--ink); }
+body[data-theme] .floorview .timeline .ticks { font-size: var(--t-xs); letter-spacing: .04em; }
+body[data-theme] .floorview .sources { margin-left: 0; white-space: nowrap; font-size: var(--t-xs); letter-spacing: .04em; align-self: flex-start; }
+body[data-theme] .floorview .feedline { top: var(--s5); bottom: auto; right: 3%; left: auto; translate: none; }
+
+/* Floor labels: small and quiet; only attention gets color */
+body[data-theme] .floorview .who { padding: 3px 9px 3px 7px; font-size: var(--t-xs); font-weight: 400; letter-spacing: .04em; }
+body[data-theme] .floorview .who i { width: 5px; height: 5px; border: 0; box-shadow: none; background: var(--calm); }
+
+/* Side sheet floats as a card instead of a full-height panel */
+body[data-theme] .layout:not(.full) aside { background: var(--paper); color: var(--ink); margin: var(--s5) var(--s5) var(--s5) 0; border: 0; border-radius: var(--r-md); box-shadow: var(--lift); }
+body[data-theme].night .layout:not(.full) aside { box-shadow: 0 24px 60px #0008; }
+
+/* Night field */
+body.night[data-theme] header { background: transparent; border-color: transparent; }
+body.night[data-theme] .canvas, body.night[data-theme] main { background: transparent; }
+body.night[data-theme] {
+  background:
+    radial-gradient(ellipse 70% 55% at 45% 60%, #25335299 0%, transparent 70%),
+    repeating-radial-gradient(ellipse 120% 80% at 50% 112%, transparent 0 13px, #ffffff06 13px 14px),
+    linear-gradient(180deg, #0e1524 0%, #152039 60%, #1b2843 100%) fixed;
+}
+body.night .map { mix-blend-mode: normal; filter: var(--floor) drop-shadow(0 30px 60px #0009); }
+body.night .stage { --floor: saturate(.5) sepia(.18) brightness(.9); }
+body.night select { background-color: var(--paper); color: var(--ink); }
+
+@media (max-width: 760px) {
+  body[data-theme] .floorview .tools { flex-direction: column; padding: var(--s4); gap: var(--s3); }
+  body[data-theme] .hero h1 { font-size: var(--t-lg); }
+  .hero h1 br { display: none; }
+  body[data-theme] .floorview .asktop form { max-width: none; }
+  body[data-theme] .floorview .bottom { left: var(--s4); right: var(--s4); }
+}
+
+/* To-Do zero: the cleared list opens onto a landscape (the reward, like inbox zero) */
+.zero { position: fixed; inset: 64px 0 0 0; z-index: 0; overflow: hidden; animation: zero-in 1.2s var(--ease); }
+.zero svg { width: 100%; height: 100%; display: block; }
+.zero-words { position: absolute; left: 50%; top: 30%; translate: -50% 0; text-align: center; color: #f6f3ec; }
+body:not(.night) .zero-words { color: #3a2c22; }
+body[data-theme] .zero-words h2 { font-weight: 300; font-size: 44px; letter-spacing: .02em; }
+body[data-theme] .zero-words p { color: inherit; opacity: .75; font-size: var(--t-md); margin-top: var(--s2); }
+.todos.clear { position: relative; z-index: 1; }
+.todos.clear .todo-list, .todos.clear > .row p, .todos.clear .hidden-note, .todos.clear .todo-done { display: none; }
+body[data-theme] .todos.clear { border: 0; }
+body[data-theme] .todos.clear h1, body[data-theme].night .todos.clear .todo-done summary { color: #f6f3ec; }
+body[data-theme]:not(.night) .todos.clear h1 { color: #3a2c22; }
+@keyframes zero-in { from { opacity: 0; transform: scale(1.03); } to { opacity: 1; transform: none; } }
+
+/* Look around: the floor can be dragged and zoomed */
+.stage .map { cursor: grab; touch-action: none; transition: none; }
+.panning .stage .map { cursor: grabbing; }
+.stage { pointer-events: auto; }
+/* labels keep a readable size while the floor zooms */
+.stage .map .pin { scale: var(--iz, 1); transform-origin: 50% calc(100% + var(--stem, 35px)); }
+.stage .map .who { scale: var(--iz, 1); }
+/* chrome stays above the floor when it's dragged or zoomed under it */
+.floorview .bottom, .floorview .feedline, .floorview .tools, .floorview .hero, .floorview .asktop { z-index: 8; }
+body[data-theme] .floorview .bottom { transition: background var(--slow) var(--ease); padding: var(--s2) var(--s3); border-radius: var(--r-full); }
+body[data-theme] .floorview.moved .bottom { border-radius: var(--r-full); background: color-mix(in srgb, var(--bg) 72%, transparent); backdrop-filter: blur(10px); }
+/* suggestions never float over content: in the chat they're an inline list,
+   elsewhere they push content down instead of covering it */
+.chatask #suggest, .chatask form:focus-within #suggest { display: none; }
+#suggest, .asktop #suggest { position: static; width: auto; margin-top: var(--s2); box-shadow: none; }
+form:focus-within:has(#suggest) { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; }
+body[data-theme] form:focus-within:has(#suggest) { border-radius: var(--r-md); }
+form:focus-within #suggest { grid-column: 1 / -1; padding: var(--s1) 0 0; border: 0; border-top: 1px solid var(--line); border-radius: 0; background: none; }
+body[data-theme] form:focus-within #suggest, body[data-theme] form:focus-within #suggest button { background: none; color: inherit; }
+.chat .try { display: flex; flex-direction: column; align-items: flex-start; gap: var(--s1); }
+.chat .try small { color: var(--muted); margin-bottom: var(--s2); }
+body[data-theme] .chat .try button { padding: var(--s2) 0; font-size: var(--t-md); color: var(--ink); background: none; border: 0; text-align: left; }
+body[data-theme] .chat .try button:hover { color: var(--accent); background: none; text-decoration: underline; text-underline-offset: 4px; text-decoration-color: var(--line); }
+/* ask box on the left (chat drops down from it); status + filters centered at the top */
+@media (min-width: 761px) {
+  body[data-theme] .floorview .asktop form { max-width: min(480px, 34vw); }
+  body[data-theme] .floorview .tools { position: absolute; top: 0; left: 50%; translate: -50% 0; padding: var(--s4) 0 0; align-items: center; text-align: center; }
+  body[data-theme] .floorview .tools .hero .eyebrow { justify-content: center; }
+}
+body[data-theme] #toast { top: auto; bottom: 96px; }
+/* labels stay upright while the floor is twisted */
+.stage .map .pin, .stage .map .who { rotate: calc(var(--rz, 0deg) * -1); }
+/* status sits above the ask box, larger */
+body[data-theme] .floorview .asktop .hero { margin: 0 0 var(--s4); }
+body[data-theme] .floorview .asktop .hero .eyebrow { font-size: var(--t-md); color: var(--ink); gap: var(--s2); }
+body[data-theme] .floorview .asktop .hero .sub { font-size: var(--t-lg); color: var(--ink); font-weight: 300; margin-top: var(--s2); }
+/* turn dial, bottom right above the sources line */
+.dial { position: absolute; right: var(--s7); bottom: 96px; z-index: 9; width: 56px; height: 56px; border-radius: var(--r-full);
+  border: 1px solid var(--line); background: color-mix(in srgb, var(--paper) 70%, transparent); backdrop-filter: blur(8px);
+  box-shadow: var(--lift); cursor: grab; touch-action: none; rotate: var(--rz, 0deg); }
+.dial i { position: absolute; left: 50%; top: 6px; width: 8px; height: 8px; margin-left: -4px; border-radius: var(--r-full); background: var(--alert); }
+.dial::after { content: ""; position: absolute; inset: 14px; border-radius: var(--r-full); border: 1px dashed var(--line); }
+.dial.turning { cursor: grabbing; }
+body.night .dial { background: #1a2337d9; border-color: #ffffff22; }
+body.night .dial::after { border-color: #ffffff22; }
+@media (max-width: 760px) { .dial { right: var(--s4); bottom: 120px; } }
+.floorview .stage { z-index: 1; } .floorview .canvas > .asktop, .floorview .canvas > .tools { position: absolute; z-index: 8; } .floorview .canvas > .asktop { position: relative; }
+/* while the floor is moved or turned, controls go solid so the floor doesn't show through */
+body.night .floorview.moved .tabs, body.night .floorview.moved .asktop form { background: #1b2438; backdrop-filter: none; }
+.floorview.moved .tabs, .floorview.moved .asktop form { background: var(--paper); }
+
+/* Building and floor picker (top-left, above the ask box) */
+.hero .picker { position: relative; display: inline-flex; align-items: center; gap: var(--s1); pointer-events: auto; }
+.hero .when { margin-left: var(--s2); }
+body[data-theme] .hero .pick { all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: 4px;
+  font: inherit; letter-spacing: inherit; text-transform: inherit; color: inherit; padding: 4px 8px; margin: -4px 0; border-radius: var(--r-full);
+  transition: background var(--fast, .15s) var(--ease); }
+.hero .picker .sep { opacity: .6; }
+body[data-theme] .hero .pick:hover, body[data-theme] .hero .pick[aria-expanded="true"] { background: color-mix(in srgb, var(--ink) 8%, transparent); }
+body[data-theme] .hero .pick:focus-visible { outline: 2px solid var(--accent, var(--alert)); outline-offset: 2px; }
+.hero .pick svg { width: 14px; height: 14px; opacity: .6; }
+body[data-theme] .hero .pickmenu { position: absolute; top: calc(100% + 10px); left: 0; z-index: 30; min-width: 260px; padding: 6px;
+  background: var(--paper); color: var(--ink); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 18px 40px rgba(0,0,0,.18);
+  text-transform: none; letter-spacing: 0; font-size: var(--t-sm); display: grid; gap: 2px; }
+.hero .pickhead { padding: 8px 10px 4px; font-size: var(--t-xs); letter-spacing: var(--track-caps); text-transform: uppercase; color: var(--muted); }
+body[data-theme] .hero .pickmenu button { all: unset; cursor: pointer; display: flex; align-items: center; justify-content: space-between; gap: var(--s3);
+  padding: 9px 10px; border-radius: 9px; font: inherit; color: var(--ink); }
+body[data-theme] .hero .pickmenu button:hover { background: color-mix(in srgb, var(--ink) 6%, transparent); }
+.hero .pickmenu button b { font-weight: 500; display: inline-block; min-width: 1.4em; color: var(--muted); }
+.hero .pickmenu button svg { width: 15px; height: 15px; }
+.hero .pickmenu button.off { color: var(--muted); }
+.hero .pickmenu small { font-size: var(--t-xs); color: var(--muted); }
+.hero .pickwrap { position: relative; display: inline-flex; }
+/* breathing room under the top bar */
+@media (min-width: 761px) {
+  body[data-theme] .floorview .asktop { padding-top: var(--s7, 48px); }
+  body[data-theme] .floorview .tools { padding-top: var(--s7, 48px); }
+  body[data-theme] .floorview .asktop .hero { margin-bottom: var(--s5, 24px); }
+}
+/* while chatting, the canvas is narrower: filters sit under the building/floor picker */
+@media (min-width: 761px) {
+  body[data-theme] .floorview.chatleft .tools { left: 3%; translate: 0 0; align-items: flex-start; padding-top: calc(var(--s7, 48px) + 44px); }
+}
+/* one top line: building/floor picker, filters, sources, all on the same centre line */
+.floorview .srctop { position: absolute; top: 0; right: 3%; z-index: 8; display: flex; align-items: center; height: 38px; }
+@media (min-width: 761px) {
+  .floorview .srctop { top: var(--s7, 48px); }
+  body[data-theme] .floorview .asktop .hero .eyebrow { min-height: 38px; align-items: center; }
+  body[data-theme] .floorview.chatleft .tools { padding-top: calc(var(--s7, 48px) + 50px); }
+}
+@media (max-width: 760px) { .floorview .srctop { top: var(--s4); } }
+body[data-theme] .floorview .srctop .sources { align-self: center; }
+/* thirds: the sources read like the picker, so left / centre / right carry equal weight */
+@media (min-width: 761px) {
+  body[data-theme] .floorview .srctop { right: 3%; width: 30%; justify-content: flex-end; pointer-events: none; }
+  body[data-theme] .floorview .srctop .sources { pointer-events: auto; font-size: var(--t-md); letter-spacing: var(--track-caps); text-transform: uppercase; color: var(--ink); padding: 4px 8px; gap: var(--s2); }
+  body[data-theme] .floorview .srctop .sources .dot { width: 6px; height: 6px; }
+  body[data-theme] .floorview .asktop .hero .eyebrow { max-width: 30vw; flex-wrap: nowrap; white-space: nowrap; }
+}
+/* Top line as three equal thirds, each chunk centred in its third, same type size */
+@media (min-width: 761px) {
+  body[data-theme] .floorview:not(.chatleft) .asktop { padding-top: calc(var(--s7, 48px) + 38px + var(--s5, 24px)); }
+  body[data-theme] .floorview:not(.chatleft) .asktop .hero { position: absolute; top: var(--s7, 48px); left: 0; width: 33.333%; margin: 0; }
+  body[data-theme] .floorview:not(.chatleft) .asktop .hero .eyebrow { max-width: none; justify-content: center; }
+  body[data-theme] .floorview:not(.chatleft) .tools { left: 33.333%; width: 33.333%; translate: 0 0; align-items: center; }
+  body[data-theme] .floorview:not(.chatleft) .srctop { right: 0; width: 33.333%; justify-content: center; }
+  /* one type size across the three */
+  body[data-theme] .floorview .asktop .hero .eyebrow, body[data-theme] .floorview .srctop .sources { font-size: 14px; letter-spacing: .16em; }
+  body[data-theme] .floorview .tabs button { font-size: 14px; }
+}
+/* the sources share the filters' pill-bar look (the picker stays plain text) */
+@media (min-width: 761px) {
+  body[data-theme] .floorview .srctop .sources {
+    background: var(--soft); border-radius: var(--r-full); padding: 3px var(--s4); min-height: 38px; box-sizing: border-box; display: inline-flex; align-items: center; }
+  body[data-theme] .floorview .srctop .sources:hover { background: var(--soft); color: var(--ink); filter: brightness(1.15); }
+}
+body[data-theme] .floorview .hero .picker { gap: var(--s4); }
+
+/* Timeline easier to see: heavier track, marks, and time labels */
+body[data-theme] .floorview .timeline .track:before { height: 3px; top: 9.5px; border-radius: var(--r-full); background: color-mix(in srgb, var(--ink) 45%, transparent); }
+body[data-theme] .floorview .timeline .track i { width: 8px; height: 8px; top: 7px; }
+body[data-theme] .floorview .timeline .track .now { width: 3px; height: 18px; top: 2px; border-radius: var(--r-full); background: var(--ink); }
+body[data-theme] .floorview .timeline .ticks { font-size: 13px; font-weight: 500; letter-spacing: .06em; color: var(--ink); }
+body[data-theme] .floorview .timeline .ticks .link { font-size: 13px; font-weight: 500; }
+
+/* Facility-0 style highlight: the floor goes quiet, only the filtered layer keeps color */
+body[data-theme] .tabs .chip { display: inline-block; width: 7px; height: 7px; border-radius: 1px; margin-right: 8px; vertical-align: 1px; background: var(--muted); }
+body[data-theme] .tabs .chip.c1 { background: var(--calm); }
+body[data-theme] .tabs .chip.c2 { background: var(--warn); }
+body[data-theme] .tabs .chip.c3 { background: var(--alert); }
+body[data-theme] .stage .map:not(.room) { background: none; }
+body[data-theme] .stage .map:not(.room)::before { content: ""; position: absolute; inset: 0; pointer-events: none; background: url(floor.png) center/100% no-repeat; transition: filter var(--slow) var(--ease), opacity var(--slow) var(--ease); }
+body[data-theme] .stage .map.lay::before { filter: grayscale(1) brightness(1.12) contrast(.8); opacity: .55; }
+body.night .stage .map.lay::before { filter: grayscale(1) brightness(.95) contrast(.85); opacity: .45; }
+body[data-theme] .map.lay-staff .who { border-color: var(--calm); }
+body[data-theme] .map.lay-staff .who i { background: var(--calm); width: 7px; height: 7px; }
+body[data-theme] .map.lay-equipment .gear { color: var(--warn); border-color: var(--warn); }
+body[data-theme] .map.lay-attention .pin { border-color: var(--alert); }
+
+/* Zone row: Facility-0 style area filter under the layer pills */
+body[data-theme] { --zA: #4f74a0; --zB: #4f8a6a; --zC: #a0683a; }
+body.night { --zA: #86a6d0; --zB: #84b898; --zC: #d29a6c; }
+body[data-theme] .floorview .zones { display: flex; gap: var(--s5); justify-content: center; }
+body[data-theme] .floorview .zones button { all: unset; cursor: pointer; font-size: 13px; letter-spacing: .06em; color: var(--muted); padding: 4px 8px; border: 1px solid transparent; border-radius: 4px; transition: color var(--fast, .15s), border-color var(--fast, .15s); }
+body[data-theme] .floorview .zones button:hover { color: var(--ink); }
+body[data-theme] .floorview .zones button.on { color: var(--ink); border-color: color-mix(in srgb, var(--ink) 35%, transparent); }
+body[data-theme] .floorview .zones .chip { display: inline-block; width: 7px; height: 7px; border-radius: 1px; margin-right: 8px; vertical-align: 1px; }
+body[data-theme] .chip.zA { background: var(--zA); } body[data-theme] .chip.zB { background: var(--zB); } body[data-theme] .chip.zC { background: var(--zC); }
+body[data-theme] .spot.zone { border-width: 1.5px; box-shadow: none; transition: opacity var(--slow) var(--ease); }
+body[data-theme] .spot.zA { background: color-mix(in srgb, var(--zA) 38%, transparent); border-color: var(--zA); }
+body[data-theme] .spot.zB { background: color-mix(in srgb, var(--zB) 38%, transparent); border-color: var(--zB); }
+body[data-theme] .spot.zC { background: color-mix(in srgb, var(--zC) 38%, transparent); border-color: var(--zC); }
+body[data-theme] .floorview .canvas > .tools { z-index: 9; }
+body[data-theme] .floorview .zones { pointer-events: auto; }
+body[data-theme]:not(.night) .spot.zA { background: color-mix(in srgb, var(--zA) 24%, transparent); }
+body[data-theme]:not(.night) .spot.zB { background: color-mix(in srgb, var(--zB) 24%, transparent); }
+body[data-theme]:not(.night) .spot.zC { background: color-mix(in srgb, var(--zC) 24%, transparent); }
+
+/* Room camera tile: opens with the room, feels like a live feed */
+.roomcam { position: relative; margin: 0 0 var(--s4); aspect-ratio: 16/10; border-radius: 10px; overflow: hidden; background: #0d1018; }
+.roomcam .feed { position: absolute; inset: -6%; background: url(room.png) 46% 52%/135% no-repeat; filter: grayscale(.35) contrast(1.08) brightness(.92) sepia(.08); animation: camdrift 18s ease-in-out infinite alternate; }
+body.night .roomcam .feed { filter: grayscale(.6) contrast(1.15) brightness(.7) hue-rotate(185deg) saturate(.5); }
+.roomcam .scan { position: absolute; inset: 0; pointer-events: none; background: repeating-linear-gradient(0deg, #0000 0 2px, #00000014 2px 3px), radial-gradient(ellipse at center, #0000 55%, #0006 100%); mix-blend-mode: multiply; animation: camflicker 4s steps(2) infinite; }
+.roomcam figcaption { position: absolute; left: 12px; right: 12px; top: 10px; display: flex; justify-content: space-between; font: 500 11px/1 var(--font, inherit); letter-spacing: .12em; color: #f4f1ea; text-shadow: 0 1px 2px #0008; font-variant-numeric: tabular-nums; }
+.roomcam .rec { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--alert); margin-right: 7px; vertical-align: 0; animation: recblink 1.4s steps(1) infinite; }
+.roomcam.replay .rec { background: #f4f1ea; animation: none; }
+.roomcam .cb { position: absolute; width: 14px; height: 14px; border: 1.5px solid #f4f1eacc; pointer-events: none; }
+.roomcam .cb.tl { left: 8px; top: 30px; border-right: 0; border-bottom: 0; } .roomcam .cb.tr { right: 8px; top: 30px; border-left: 0; border-bottom: 0; }
+.roomcam .cb.bl { left: 8px; bottom: 8px; border-right: 0; border-top: 0; } .roomcam .cb.br { right: 8px; bottom: 8px; border-left: 0; border-top: 0; }
+@keyframes camdrift { from { transform: translate(0, 0) scale(1); } to { transform: translate(-2.5%, 1.5%) scale(1.04); } }
+@keyframes camflicker { 50% { opacity: .85; } }
+@keyframes recblink { 50% { opacity: .2; } }
+@media (prefers-reduced-motion: reduce) { .roomcam .feed, .roomcam .scan, .roomcam .rec { animation: none; } }
+
+/* V1 crispness: show the floor render as is (no sepia wash), a bit larger, sharper scaling */
+body[data-theme] { --floor: none; }
+body.night .stage { --floor: saturate(.9) brightness(.96); }
+body[data-theme] .map { mix-blend-mode: normal; }
+body[data-theme] .stage .map:not(.room)::before { image-rendering: -webkit-optimize-contrast; }
+@media (min-width: 761px) {
+  body[data-theme] .floorview .stage { inset: 19% 2% 12%; }
+  body[data-theme] .floorview .map { width: min(100%, calc(66dvh * 1.776)); }
+}
+
+/* Where am I: building / floor reads as one clear path */
+body[data-theme] .floorview .hero .picker { gap: var(--s2); }
+body[data-theme] .floorview .hero .pick { color: var(--ink); font-weight: 500; font-size: 15px; }
+body[data-theme] .floorview .hero .slash { color: var(--muted); font-weight: 300; font-size: 18px; margin: 0 2px; }
+@media (min-width: 761px) { body[data-theme] .floorview .stage { inset: 19% 2% 14%; } }

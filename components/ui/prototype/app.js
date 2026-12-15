@@ -224,6 +224,7 @@ async function loadShift() {
 let page = "Floor",
   panel = "",
   layer = "All areas",
+  zone = "",
   room = 0,
   nurse = 0,
   zoom = 1,
@@ -273,10 +274,12 @@ function go(v) {
   panel = "";
   room = 0;
   zoom = 1;
+  panX = panY = rotZ = tilt = 0;
   question = "";
   hits = [];
   tv = null;
   layer = "All areas";
+  zone = "";
   if (v === "Predict") {
     mode = "ed";
     minute = 1380;
@@ -288,6 +291,16 @@ function go(v) {
   }
   render();
 }
+// Live room camera tile (simulated feed: the room render, graded and slowly drifting like video)
+function roomCam(n) {
+  let sec = String(new Date().getSeconds()).padStart(2, "0"),
+    t = clock(viewT()).replace(/ ?([AP]M)/, ":" + sec + " $1");
+  return (
+    '<figure class="roomcam' + (tv == null ? "" : " replay") + '"><div class="feed" style="animation-delay:-' + ((Date.now() / 1000) % 36).toFixed(2) + 's"></div><i class="scan"></i>' +
+    '<figcaption><span><b class="rec" style="animation-delay:-' + ((Date.now() / 1000) % 1.4).toFixed(2) + 's"></b>CAM ' + num(n) + (tv == null ? " · LIVE" : " · REPLAY") + "</span><span>" + t + "</span></figcaption>" +
+    '<i class="cb tl"></i><i class="cb tr"></i><i class="cb bl"></i><i class="cb br"></i></figure>'
+  );
+}
 function view(a, n = 0) {
   question = "";
   hits = [];
@@ -295,36 +308,50 @@ function view(a, n = 0) {
   room = a === "room" ? n : 0;
   if (a === "staff") nurse = n;
   zoom = 1;
+  panX = panY = rotZ = tilt = 0;
   render();
+}
+const floorQs = () => [
+  "Where is P-006?",
+  "Who has 5W-12?",
+  "What’s next for RN B?",
+  "Uncovered beds",
+  attention,
+  sick,
+];
+// On the floor the ask box opens the chat column instead of a pop-over,
+// so nothing on the floor gets covered.
+function openChat() {
+  panel = "answer";
+  question = "";
+  answer = "";
+  render();
+  $(".chatask input")?.focus();
 }
 function askBar() {
   let qs =
     page === "Simulate"
       ? [float, sick, ed]
       : room
-        ? ["Who is assigned?", "Show room activity", attention]
-        : [
-            "Where is P-006?",
-            "Who has 5W-12?",
-            "What’s next for RN B?",
-            "Uncovered beds",
-            attention,
-            sick,
-          ];
+        ? []
+        : floorQs();
   return (
     '<form onsubmit="event.preventDefault();ask(this.q.value)">' +
-    icon("activity") +
-    '<input name="q" autocomplete="off" aria-label="Ask Rensora" value="' +
-    esc(question) +
+    '<input name="q" autocomplete="off" aria-label="Ask Rensora"' +
+    (onFloor() && !room && !chatting() ? ' onfocus="openChat()"' : "") +
+    ' value="' +
+    (chatting() ? "" : esc(question)) +
     '" placeholder="' +
-    (page === "Simulate"
+    (chatting()
+      ? "Ask a follow-up…"
+      : page === "Simulate"
       ? "Ask another what-if…"
       : room
         ? "Ask about " + roomName(room) + "…"
         : "Ask the floor anything…") +
     '"><button aria-label="Ask">' +
     icon("arrow-right") +
-    '</button><div id="suggest">' +
+    '</button>' + (qs.length ? '<div id="suggest">' : "<div hidden>") +
     qs
       .map(
         (q) =>
@@ -358,24 +385,24 @@ function spot(x, y, c = "") {
     '<div class="spot ' + c + '" style="--x:' + x + "%;--y:" + y + '%"></div>'
   );
 }
+// Room slots on the illustrated floor, numbered left to right so each station is one block:
+// Station A = rooms 1-8 (west), B = 9-16 (middle), C = 17-24 (east).
+const SLOTS = [
+  ...Array.from({ length: 12 }, (_, i) => [8 + i * 6.1, 64 - i * 4.5]),
+  ...Array.from({ length: 10 }, (_, i) => [35 + i * 5.7, 79 - i * 4.3]),
+  [16, 82],
+  [81, 43],
+].sort((a, b) => a[0] - b[0] || b[1] - a[1]);
 function coords(n) {
-  if (n === 6) return [16, 82];
-  if (n === 9) return [81, 43];
-  let i = [
-    1, 2, 3, 4, 5, 7, 8, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23,
-    24,
-  ].indexOf(n);
-  return i < 12
-    ? [8 + i * 6.1, 64 - i * 4.5]
-    : [35 + (i - 12) * 5.7, 79 - (i - 12) * 4.3];
+  return SLOTS[n - 1] || SLOTS[0];
 }
 function map(content, r = false) {
   return (
     '<div class="map ' +
     (r ? "room" : "") +
-    '" style="transform:scale(' +
-    zoom +
-    ')">' +
+    (!r && !room && (layer !== "All areas" || zone) ? " lay" + (layer !== "All areas" ? " lay-" + layer.split(" ").pop().toLowerCase() : "") : "") +
+    '" style="transform:' + mapTransform() + ";--iz:" + Math.max(1 / (zoom * turnFit()), 0.55) + ";--rz:" + rotZ + "deg" +
+    '">' +
     content +
     "</div>"
   );
@@ -516,11 +543,11 @@ function floor() {
       .join("");
   if (!live && !day && !done)
     html +=
-      spot(16, 82, "red") +
-      pin(16, 82, "06 · 45m overdue", "view('room',6)", "hot");
+      spot(...coords(6), "red") +
+      pin(...coords(6), "06 · 45m overdue", "view('room',6)", "hot");
   if (!live && !day && !booked)
     html +=
-      spot(81, 44) + pin(81, 44, "09 · Transport", "view('room',9)", "warm");
+      spot(...coords(9)) + pin(...coords(9), "09 · Transport", "view('room',9)", "warm");
   if (day)
     html += discharges
       .map(([n, t]) =>
@@ -850,10 +877,16 @@ function sidebar() {
   if (panel === "answer")
     return (
       back("Ask Rensora") +
-      p("5 West · As of " + clock(shift)) +
-      answer +
-      b("Ask another question", "$('input[name=q]').focus()", "link")
+      (question
+        ? '<div class="chat"><div class="you">' + esc(question) + '</div><div class="rensora"><small>5 West · as of ' + clock(shift) + "</small>" +
+          answer +
+          "</div></div>"
+        : '<div class="chat"><div class="try"><small>Try asking</small>' +
+          floorQs().map((q) => '<button class="bare" onclick="ask(this.innerText)">' + q + "</button>").join("") +
+          "</div></div>") +
+      '<div class="chatask">' + askBar() + "</div>"
     );
+  if (panel === "sources") return sourcesPanel();
   if (panel === "move")
     return (
       back("Staffing proposal") +
@@ -900,6 +933,7 @@ function sidebar() {
   if (room)
     return (
       back(roomName(room)) +
+      roomCam(room) +
       tag("Station " + station(room)) +
       (vacant(room)
         ? h("Vacant · " + bedState(room))
@@ -1128,6 +1162,7 @@ function compare() {
   room = 0;
   question = "";
   zoom = 1;
+  panX = panY = rotZ = tilt = 0;
   render();
 }
 function simulation(m) {
@@ -2122,10 +2157,11 @@ localStorage.removeItem("rensora-theme");
 document.body.dataset.theme = theme;
 const brand = () =>
   theme
-    ? '<div class="brand" title="Rensora Labs · Connected Sky"><img class="enso" src="brand/rensora-mark.svg" alt="" /><span class="word">Rensora</span></div>'
+    ? '<div class="brand" title="Rensora Labs · Connected Sky"><img class="enso" src="brand/rensora-mark' + (day || setup ? "" : "-light") + '.svg" alt="" /><span class="word">Rensora</span></div>'
     : '<div class="brand"><span class="logo">' + icon("activity") + "</span>Rensora Labs</div>";
 function render() {
   dialog.close();
+  document.body.classList.toggle("night", !day && !setup);
   if (setup) {
     $("header").innerHTML =
       brand() +
@@ -2175,10 +2211,11 @@ function render() {
     ? todoView()
     : ["Simulate", "Predict"].includes(page)
     ? simulationUI()
-    : '<div class="layout' + (onFloor() && !sideOpen() ? " full" : "") + '"><div class="canvas"><div class="asktop">' +
-      askBar() +
+    : '<div class="layout' + (onFloor() && !sideOpen() ? " full" : "") + (onFloor() && !room ? " floorview" : "") + (chatting() ? " chatleft" : "") + (viewMoved() ? " moved" : "") + '"><div class="canvas"><div class="asktop">' +
+      (onFloor() && !room && panel !== "draft" ? hero() : "") +
+      (chatting() ? "" : askBar()) +
       '</div><div class="tools">' +
-      group(
+      (onFloor() && !room && panel !== "draft" ? "" : group(
         (room ? b(icon("arrow-left"), "go('Floor')", "bare") : "") +
           "<h1>5 West / " +
           (room ? roomName(room) : "Med-Surg") +
@@ -2190,37 +2227,71 @@ function render() {
                   ? "Preview"
                   : '<i class="dot"></i> ' + (live && !day ? "Shift data" : "Demo"),
               )),
-      ) +
+      )) +
       (room || panel === "draft"
         ? ""
         : '<div class="tabs">' +
           ["All areas", "Staff", "Equipment", "Needs Attention"]
             .map((v, i) =>
               b(
-                icon(["layout-grid", "users", "monitor", "bell"][i]) + v,
+                '<i class="chip c' + i + '"></i>' + ["All", "Staff", "Equipment", "Attention"][i] +
+                  (i === 3 && attentionList().length ? "<b>" + attentionList().length + "</b>" : ""),
                 "layer='" + v + "';panel='';page='Floor';render()",
                 v === layer ? "on" : "",
               ),
             )
             .join("") +
-          "</div>") +
+          "</div>" +
+          (onFloor() ? '<div class="zones">' +
+            ["", "A", "B", "C"].map((z) => '<button class="' + (z === zone ? "on" : "") + '" onclick="zone=\'' + z + '\';render()">' + (z ? '<i class="chip z' + z + '"></i>Station ' + z : "All rooms") + "</button>").join("") +
+            "</div>" : "")) +
       (onFloor() ? "" : pinned()) +
-      '</div><div class="stage">' +
+      "</div>" + (onFloor() && !room ? '<div class="srctop">' + feedStrip() + "</div>" : "") +
+      '<div class="stage">' +
       floor() +
-      (onFloor() && !room ? '<div class="feedline" aria-live="polite"></div>' : "") +
+      (onFloor() && !room ? '<div class="feedline" aria-live="polite"></div><div class="dial" role="slider" aria-label="Turn the floor" title="Drag around to turn the floor · double-click to straighten" style="--rz:' + rotZ + 'deg"><i></i></div>' : "") +
       '</div><div class="bottom">' +
       (onFloor() && !room ? timelineBar() : "") +
-      '<div class="zoom">' +
-      b(icon("plus"), "zoom=Math.min(1.6,zoom+.2);render()") +
-      b(icon("minus"), "zoom=Math.max(.6,zoom-.2);render()") +
-      b(icon("maximize"), "zoom=1;render()") +
-      "</div>" +
-      (onFloor() ? feedStrip() : "") +
+      (onFloor() && !room
+        ? ""
+        : '<div class="zoom">' +
+          b(icon("plus"), "zoom=Math.min(1.6,zoom+.2);render()") +
+          b(icon("minus"), "zoom=Math.max(.6,zoom-.2);render()") +
+          b(icon("maximize"), "zoom=1;panX=panY=rotZ=tilt=0;render()") +
+          "</div>") +
+      (onFloor() && room ? feedStrip() : "") +
       "</div></div>" +
       (onFloor() && !sideOpen() ? "" : "<aside>" + sidebar() + "</aside>") +
       "</div>";
   lucide.createIcons();
+  centerFilters();
+  requestAnimationFrame(centerFilters);
+  watchCenter();
 }
+// The filters sit exactly halfway between the building/floor picker and the sources pill.
+function centerFilters() {
+  let t = document.querySelector(".floorview:not(.chatleft) .tools"),
+    a = document.querySelector(".floorview .hero .picker"),
+    z = document.querySelector(".floorview .srctop .sources"),
+    c = document.querySelector(".floorview .canvas");
+  if (!t || !a || !z || !c || innerWidth < 761) { if (t) t.style.left = t.style.width = t.style.translate = ""; let s0 = document.querySelector(".floorview .srctop"); if (s0) s0.style.right = s0.style.width = s0.style.justifyContent = ""; return; }
+  let st = z.closest(".srctop"), tr = document.querySelector(".floorview .timeline .track");
+  if (st && tr) { st.style.width = "auto"; st.style.justifyContent = "flex-end"; st.style.right = c.getBoundingClientRect().right - tr.getBoundingClientRect().right + "px"; }
+  let mid = (a.getBoundingClientRect().right + z.getBoundingClientRect().left) / 2 - c.getBoundingClientRect().left;
+  let tb = t.querySelector(".tabs");
+  if (!tb) return;
+  t.style.width = "max-content"; t.style.translate = "0 0"; t.style.alignItems = "center";
+  t.style.left = mid - tb.offsetWidth / 2 - tb.offsetLeft + "px";
+}
+addEventListener("resize", centerFilters);
+// re-center whenever the picker, filters or sources change width (fonts loading, labels changing)
+const centerRO = typeof ResizeObserver === "function" ? new ResizeObserver(() => centerFilters()) : null;
+function watchCenter() {
+  if (!centerRO) return;
+  centerRO.disconnect();
+  document.querySelectorAll(".floorview .hero .picker, .floorview .tabs, .floorview .srctop .sources, .floorview .timeline .track").forEach((el) => centerRO.observe(el));
+}
+document.fonts?.ready.then(centerFilters);
 // Show the real shift when it's reachable; otherwise (or after 3 s) keep the built-in sample so the demo never breaks.
 Promise.race([loadShift(), new Promise((r) => setTimeout(r, 3000, null))])
   .then((l) => {
@@ -2392,7 +2463,8 @@ function todoView() {
     soon = (todoNow() + 60) % 1440,
     hm = (m) => num(Math.floor(((todoStart() + m) % 1440) / 60)) + ":" + num((todoStart() + m) % 60);
   return (
-    '<section class="todos" aria-labelledby="todo-title"><div class="row"><h1 id="todo-title">To-Do</h1>' +
+    (open.length || todoAdding ? "" : zeroScene()) +
+    '<section class="todos' + (open.length || todoAdding ? "" : " clear") + '" aria-labelledby="todo-title"><div class="row"><h1 id="todo-title">To-Do</h1>' +
     '<label class="group"><span class="sr">Nurse</span><select aria-label="Nurse" onchange="todoNurse=+this.value;todoAdding=false;render()">' +
     names
       .map(
@@ -2413,7 +2485,7 @@ function todoView() {
         '" /><button>Add</button></form>'
       : "") +
     '<ul class="todo-list" aria-live="polite">' +
-    (open.length ? open.map(todoRow).join("") : '<li class="empty">All done. Nice work.</li>') +
+    (open.length ? open.map(todoRow).join("") : "") +
     "</ul>" +
     '<details class="todo-done"' +
     (todoOpenDone ? " open" : "") +
@@ -2426,6 +2498,56 @@ function todoView() {
     "</ul></details>" +
     todoHiddenNote() +
     "</section>"
+  );
+}
+// To-Do zero: when the list is empty the page opens onto a quiet landscape, the reward for a cleared list.
+// Painted in code (no photos): layered ridges, mist, grain. Night is an indigo lake with one vermilion canoe;
+// day is warm sand hills with a vermilion sun and one walker on the ridge.
+function zeroScene() {
+  let W = 1600, H = 900, seed = todoNurse * 7 + (day ? 3 : 11),
+    rnd = (i) => { let x = Math.sin(i * 127.1 + seed * 311.7) * 43758.5453; return x - Math.floor(x); },
+    ridge = (base, amp, k, wav) => {
+      let p = "M0 " + H + " L0 " + base;
+      for (let x = 0; x <= W; x += 20) {
+        let y = base - amp * (0.55 * Math.sin(x / wav + k) + 0.3 * Math.sin(x / (wav * 0.37) + k * 2.1) + 0.15 * Math.sin(x / (wav * 0.13) + k * 3.7));
+        p += " L" + x + " " + y.toFixed(1);
+      }
+      return p + " L" + W + " " + (H + 60) + " L0 " + (H + 60) + " Z";
+    },
+    night = !day,
+    sky = night ? ["#0c1322", "#16223d", "#2a3a5e"] : ["#efe2cc", "#e9d3b0", "#f3ebdd"],
+    layers = night
+      ? [["#2b3c63", 430, 70, 230], ["#22325a", 480, 80, 170], ["#1a2849", 530, 60, 260], ["#131f3a", 575, 40, 140]]
+      : [["#dcc7a6", 440, 70, 230], ["#cdb08a", 500, 75, 170], ["#bc9670", 560, 55, 260], ["#a07a56", 640, 35, 140]],
+    stars = night
+      ? Array.from({ length: 60 }, (_, i) => '<circle cx="' + (rnd(i) * W).toFixed(0) + '" cy="' + (rnd(i + 99) * 360).toFixed(0) + '" r="' + (rnd(i + 7) * 1.3 + 0.3).toFixed(2) + '" fill="#fff" opacity="' + (rnd(i + 3) * 0.6 + 0.2).toFixed(2) + '"/>').join("")
+      : "",
+    body = night
+      ? '<circle cx="1180" cy="190" r="160" fill="url(#glow)"/><circle cx="1180" cy="190" r="30" fill="#f3ead8" opacity=".92"/>'
+      : '<circle cx="1120" cy="260" r="220" fill="url(#glow)"/><circle cx="1120" cy="260" r="44" fill="#c4553a"/>',
+    water = night
+      ? '<rect x="0" y="610" width="' + W + '" height="290" fill="url(#lake)"/>' +
+        '<g opacity=".5">' + Array.from({ length: 14 }, (_, i) => '<rect x="' + (200 + rnd(i + 40) * 1200).toFixed(0) + '" y="' + (630 + i * 18) + '" width="' + (40 + rnd(i + 60) * 180).toFixed(0) + '" height="1.2" fill="#8fa3c8" opacity=".35"/>').join("") + "</g>" +
+        Array.from({ length: 9 }, (_, i) => '<rect x="' + (1180 - 14 - rnd(i + 80) * 26).toFixed(0) + '" y="' + (628 + i * 15) + '" width="' + (28 + rnd(i + 90) * 30).toFixed(0) + '" height="2" rx="1" fill="#f3ead8" opacity="' + (0.35 - i * 0.03).toFixed(2) + '"/>').join("") +
+        '<g transform="translate(760 700)"><path d="M-34 0 Q0 10 34 0 L28 6 Q0 13 -28 6 Z" fill="#d65a3e"/><path d="M-2 -1 L1 -16 L4 -1 Z" fill="#0c1322"/><circle cx="1" cy="-18" r="3" fill="#0c1322"/>' +
+        '<path d="M34 3 Q90 6 170 3" stroke="#8fa3c8" stroke-width="1" fill="none" opacity=".45"/></g>'
+      : '<rect x="0" y="690" width="' + W + '" height="260" fill="url(#field)"/>' +
+        Array.from({ length: 16 }, (_, i) => '<path d="M0 ' + (705 + i * 13) + ' Q800 ' + (695 + i * 13) + " " + W + " " + (708 + i * 13) + '" stroke="#7d5c40" stroke-width=".8" fill="none" opacity="' + (0.08 + i * 0.012).toFixed(3) + '"/>').join("") +
+        '<g transform="translate(905 ' + (545 - 60 * (0.55 * Math.sin(905 / 260 + 3) + 0.3 * Math.sin(905 / 96.2 + 6.3) + 0.15 * Math.sin(905 / 33.8 + 11.1)) - 2).toFixed(0) + ')"><rect x="-2" y="-14" width="4" height="12" rx="2" fill="#3a2c22"/><circle cy="-17" r="3" fill="#3a2c22"/><rect x="-3" y="-12" width="6" height="7" rx="2" fill="#c4553a"/></g>';
+  return (
+    '<div class="zero" aria-hidden="true"><svg viewBox="0 0 ' + W + " " + H + '" preserveAspectRatio="xMidYMid slice">' +
+    '<defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="' + sky[0] + '"/><stop offset=".55" stop-color="' + sky[1] + '"/><stop offset="1" stop-color="' + sky[2] + '"/></linearGradient>' +
+    '<radialGradient id="glow"><stop offset="0" stop-color="' + (night ? "#f3ead8" : "#c4553a") + '" stop-opacity="' + (night ? ".16" : ".14") + '"/><stop offset="1" stop-color="' + (night ? "#f3ead8" : "#c4553a") + '" stop-opacity="0"/></radialGradient>' +
+    '<linearGradient id="field" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#cfb18c"/><stop offset="1" stop-color="#b8966f"/></linearGradient>' +
+    '<linearGradient id="lake" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1d2b4d"/><stop offset="1" stop-color="#0c1322"/></linearGradient>' +
+    '<linearGradient id="mist" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="' + sky[2] + '" stop-opacity="0"/><stop offset="1" stop-color="' + sky[2] + '" stop-opacity=".55"/></linearGradient>' +
+    '<filter id="grain"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" stitchTiles="stitch"/><feColorMatrix values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 .09 0"/><feComposite in2="SourceGraphic" operator="in"/></filter>' +
+    '<filter id="soft"><feTurbulence type="fractalNoise" baseFrequency=".012 .04" numOctaves="3" seed="' + seed + '"/><feDisplacementMap in="SourceGraphic" scale="14"/></filter></defs>' +
+    '<rect width="' + W + '" height="' + H + '" fill="url(#sky)"/>' + stars + body +
+    layers.map(([c, base, amp, wav], i) => '<path filter="url(#soft)" d="' + ridge(base, amp, rnd(i + 20) * 6, wav) + '" fill="' + c + '"/>' + '<rect x="0" y="' + (base - 10) + '" width="' + W + '" height="' + (H - base) + '" fill="url(#mist)" opacity="' + (0.5 - i * 0.12).toFixed(2) + '"/>').join("") +
+    water +
+    '<rect width="' + W + '" height="' + H + '" filter="url(#grain)" fill="#fff"/>' +
+    '</svg><div class="zero-words"><h2>All clear.</h2><p>' + esc(names[todoNurse].split(" ")[0]) + "’s list is done" + (day ? ". Enjoy the quiet." : " for now. Take a breath.") + "</p></div></div>"
   );
 }
 // Channels with no connected source are hidden from To-Do; say so, with a way to connect.
@@ -2454,14 +2576,106 @@ const onFloor = () => page === "Floor",
     ["mic", "Audio"],
   ];
 function feedStrip() {
+  let on = allFeeds();
   return (
-    '<div class="sources" aria-label="Data sources">' +
-    feeds
-      .map(([ic, name]) => '<span title="' + name + ' · simulated feed">' + '<i class="dot"></i>' + icon(ic) + name + "</span>")
-      .join("") +
-    "<small data-feedclock>" + feedClock() + "</small></div>"
+    '<button class="sources" aria-label="Data sources: ' + on.map((f) => f[1]).join(", ") + '" onclick="panel=panel===\'sources\'?\'\':\'sources\';render()">' +
+    '<i class="dot"></i>' + on.length + " sources live</button>"
   );
 }
+// Sources that feed the floor picture. The five built-ins are simulated; extra ones are a demo (stored in this browser).
+const moreFeeds = [
+    ["bell-ring", "Nurse call", "Call lights and bed-exit alarms"],
+    ["radio", "Badge location", "Where staff are, from RTLS badges"],
+    ["bed", "Bed sensors", "Occupancy, rails and weight"],
+    ["pill", "Med cabinet", "Pulls and overrides from the dispensing cabinet"],
+    ["watch", "Wearables", "Continuous vitals from patch monitors"],
+    ["calendar-clock", "Staffing schedule", "Who is on, breaks and floats"],
+  ],
+  feedNotes = {
+    "Room cams": "Who enters each room and when",
+    "Hallway cams": "Staff and equipment moving between rooms",
+    Inventory: "Pumps, monitors and carts by location",
+    EHR: "Orders, tasks, vitals and notes",
+    Audio: "Call bells and spoken requests at the station",
+  };
+let addedFeeds = JSON.parse(localStorage.getItem("rensora-sources") || "[]");
+const allFeeds = () => feeds.concat(moreFeeds.filter((f) => addedFeeds.includes(f[1]))),
+  saveFeeds = () => localStorage.setItem("rensora-sources", JSON.stringify(addedFeeds));
+function addFeed(name) {
+  addedFeeds = addedFeeds.includes(name) ? addedFeeds.filter((n) => n !== name) : [...addedFeeds, name];
+  saveFeeds();
+  render();
+  toast(addedFeeds.includes(name) ? name + " added. Its events now show on the floor (demo)." : name + " removed.");
+}
+function sourcesPanel() {
+  let row = ([ic, name, note], extra) =>
+    '<li class="src">' + icon(ic) + "<div><b>" + name + "</b><small>" + (note || feedNotes[name] || "") + "</small></div>" +
+    (extra
+      ? b(addedFeeds.includes(name) ? "Remove" : "Add", "addFeed('" + name + "')", addedFeeds.includes(name) ? "bare" : "")
+      : '<span class="live-dot" title="Live (simulated)"></span>') + "</li>";
+  let off = moreFeeds.filter((f) => !addedFeeds.includes(f[1]));
+  return (
+    back("Sources") +
+    p("Everything you see on the floor is built from these feeds. All are simulated in this demo.") +
+    '<ul class="srcs">' + feeds.map((f) => row(f, false)).join("") +
+    moreFeeds.filter((f) => addedFeeds.includes(f[1])).map((f) => row(f, true)).join("") + "</ul>" +
+    (off.length ? sub("Add a source") + '<ul class="srcs">' + off.map((f) => row(f, true)).join("") + "</ul>" : "")
+  );
+}
+const chatting = () => onFloor() && !room && panel === "answer";
+// The one sentence at the top of the floor: how is my floor right now?
+function hero() {
+  let n = attentionList().length,
+    words = ["Nothing", "One thing", "Two things", "Three things", "Four things", "Five things", "Six things"],
+    w = words[n] || n + " things",
+    filled = rooms.filter((r) => !vacant(r)).length,
+    on = names.filter((_, i) => i !== out).length,
+    line =
+      n === 0
+        ? "A calm floor. <br>Nothing needs you."
+        : n === 1
+          ? "A calm floor. <br><em>One thing</em> needs you."
+          : "<em>" + w + "</em> need you" + (day ? "." : " <br>tonight."),
+    when = tv == null ? "Live" : "Replay · " + clock(Math.floor(tv));
+  // red only when something is urgent; routine work (like discharges) reads in ochre
+  if (!attentionList().some((r) => (day ? false : live ? live.alerts[r]?.priority === "stat" : r === 6)))
+    line = line.replace("<em>", '<em class="calm">');
+  return (
+    '<div class="hero"><div class="eyebrow">' + (tv == null ? '<i class="pulse"></i>' : "") +
+    placePicker() + (tv == null ? "" : '<span class="when">' + when + "</span>") + "</div></div>"
+  );
+}
+// Pick the building, then the floor to see. Only 5 West is wired to the simulation in this demo.
+const buildings = [
+  { name: "West Tower", floors: [["3", "ICU"], ["4", "Step-down"], ["5", "Med-Surg", true], ["6", "Oncology"]] },
+  { name: "East Tower", floors: [["2", "Labor & Delivery"], ["3", "Pediatrics"], ["4", "Med-Surg"]] },
+  { name: "North Pavilion", floors: [["1", "Emergency"], ["2", "Surgery"]] },
+];
+let picker = null, pickB = 0;
+function placePicker() {
+  let menu = "";
+  if (picker === "b")
+    menu = '<div class="pickmenu" role="menu">' + buildings.map((x, i) =>
+      '<button role="menuitem" class="' + (i === pickB ? "on" : "") + '" onclick="event.stopPropagation();pickB=' + i + ';picker=\'f\';render()">' +
+      "<span>" + x.name + "</span>" + (i === pickB ? icon("check") : "") + "</button>").join("") + "</div>";
+  if (picker === "f")
+    menu = '<div class="pickmenu" role="menu"><div class="pickhead">' + buildings[pickB].name + "</div>" + buildings[pickB].floors.map((f) =>
+      '<button role="menuitem" class="' + (f[2] ? "on" : "off") + '" onclick="event.stopPropagation();pickFloor(' + !!f[2] + ')">' +
+      "<span><b>" + f[0] + "</b>" + f[1] + "</span>" + (f[2] ? icon("check") : "<small>Not connected</small>") + "</button>").join("") + "</div>";
+  let fl = pickB === 0 ? "Floor 5 · Med-Surg" : "Pick a floor";
+  let bm = picker === "b" ? menu : "", fm = picker === "f" ? menu : "";
+  return '<span class="picker">' +
+    '<span class="pickwrap"><button class="pick" aria-haspopup="menu" aria-expanded="' + (picker === "b") + '" onclick="event.stopPropagation();picker=picker===\'b\'?null:\'b\';render()">' + buildings[pickB].name + icon("chevron-down") + "</button>" + bm + "</span>" + '<span class="slash">/</span>' +
+    '<span class="pickwrap"><button class="pick" aria-haspopup="menu" aria-expanded="' + (picker === "f") + '" onclick="event.stopPropagation();picker=picker===\'f\'?null:\'f\';render()">' + fl + icon("chevron-down") + "</button>" + fm + "</span>" +
+    "</span>";
+}
+function pickFloor(ok) {
+  picker = null;
+  if (!ok) { pickB = 0; toast("Only Floor 5 Med-Surg is connected in this demo"); }
+  render();
+}
+document.addEventListener("click", (e) => { if (picker && !e.target.closest?.(".picker")) { picker = null; if (pickB !== 0) pickB = 0; render(); } });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && picker) { picker = null; pickB = 0; render(); } });
 // What happened / is scheduled during the shift, for the timeline under the map.
 function marks() {
   let start = shiftStart(),
@@ -2493,7 +2707,7 @@ function timelineBar() {
     '<input type="range" aria-label="Scrub through the shift" min="' + start + '" max="' + (start + 720) +
     '" step="1" value="' + Math.floor(viewT()) + '" onchange="scrub(+this.value)"></div>' +
     '<div class="ticks"><span>' + clock(start) + "</span><span>" +
-    (tv == null ? "Drag back to replay" : b("Back to live", "tv=null;render()", "link")) +
+    (tv == null ? "" : b("Back to live", "tv=null;render()", "link")) +
     "</span><span>" + clock(start + 720) + "</span></div></div>"
   );
 }
@@ -2530,12 +2744,13 @@ function gearList() {
 function picture() {
   let all = layer === "All areas",
     html = "";
+  if (zone) html += rooms.filter((n) => station(n) === zone).map((n) => spot(...coords(n), "zone z" + zone)).join("");
   // room state tint: needs attention (red/amber), being cleaned (blue), empty and ready (green)
   if (all || layer === "Needs Attention")
     for (let n of rooms) {
       if (live && vacant(n)) html += spot(...coords(n), bedState(n) === "Needs cleaning" ? "clean" : "ok faint");
     }
-  if (all || layer === "Equipment")
+  if (layer === "Equipment")
     html += gearList()
       .map(([name, ic, [x, y]], i) =>
         '<button class="gear" data-gear="' + i + '" style="--x:' + (x + 1.6) + "%;--y:" + (y + 2.5) + '%" title="' + name + '" aria-label="' + name + '" onclick="device(\'' + name + "')\">" + icon(ic) + "</button>",
@@ -2652,3 +2867,157 @@ function tick() {
     }
   });
 }
+
+// ---- Look around the floor: drag to move it, scroll or pinch to zoom, double-click to reset ----
+let panX = 0,
+  panY = 0,
+  rotZ = 0, // twist, degrees
+  tilt = 0, // lean back, degrees
+  drag = null;
+const TMAX = 55;
+function mapTransform() {
+  return "translate(" + panX + "px," + panY + "px) perspective(1600px) rotateX(" + tilt + "deg) rotateZ(" + rotZ + "deg) scale(" + zoom * turnFit() + ")";
+}
+// shrink the floor while it's turned so the whole floor stays in view
+function turnFit() {
+  let m = document.querySelector(".stage .map"),
+    k = m ? m.offsetWidth / Math.max(1, m.offsetHeight) : 1.78,
+    t = (rotZ * Math.PI) / 180,
+    c = Math.abs(Math.cos(t)),
+    sn = Math.abs(Math.sin(t));
+  return Math.min(1, 1 / (c + sn / k), 1 / (c + sn * k));
+}
+const viewMoved = () => !!(panX || panY || rotZ || tilt || zoom !== 1);
+const ZMIN = 0.6,
+  ZMAX = 3;
+function placeMap() {
+  let m = document.querySelector(".stage .map");
+  if (m) { m.style.transform = mapTransform(); m.style.setProperty("--iz", Math.max(1 / (zoom * turnFit()), 0.55)); m.style.setProperty("--rz", rotZ + "deg"); }
+  document.querySelector(".layout")?.classList.toggle("moved", viewMoved());
+  document.querySelector(".dial")?.style.setProperty("--rz", rotZ + "deg");
+}
+document.addEventListener("pointerdown", (e) => {
+  let st = e.target.closest(".stage");
+  if (!st || (e.button !== 0 && e.button !== 2) || e.target.closest("button, a, input, .dial")) return;
+  // plain drag moves the floor; right-drag (or Shift/Option + drag) twists and tilts it
+  let twist = e.button === 2 || e.shiftKey || e.altKey;
+  drag = { x: e.clientX, y: e.clientY, px: panX, py: panY, rz: rotZ, t: tilt, twist, moved: false, id: e.pointerId };
+});
+document.addEventListener("pointermove", (e) => {
+  if (!drag || e.pointerId !== drag.id) return;
+  let dx = e.clientX - drag.x,
+    dy = e.clientY - drag.y;
+  if (!drag.moved && Math.hypot(dx, dy) < 4) return;
+  drag.moved = true;
+  document.body.classList.add("panning");
+  if (drag.twist) {
+    rotZ = drag.rz + dx * 0.35;
+    tilt = Math.min(TMAX, Math.max(0, drag.t - dy * 0.25));
+  } else {
+    panX = drag.px + dx;
+    panY = drag.py + dy;
+  }
+  placeMap();
+});
+document.addEventListener("contextmenu", (e) => { if (e.target.closest(".stage")) e.preventDefault(); });
+// Safari trackpad: two-finger rotate twists, pinch zooms
+let gest = null;
+document.addEventListener("gesturestart", (e) => { if (!e.target.closest?.(".stage, .canvas")) return; e.preventDefault(); gest = { rz: rotZ, z: zoom }; });
+document.addEventListener("gesturechange", (e) => {
+  if (!gest) return;
+  e.preventDefault();
+  rotZ = gest.rz + e.rotation;
+  zoom = Math.min(ZMAX, Math.max(ZMIN, gest.z * e.scale));
+  placeMap();
+});
+document.addEventListener("gestureend", () => (gest = null));
+// keys: ← → twist, ↑ ↓ tilt, 0 resets (when not typing)
+document.addEventListener("keydown", (e) => {
+  if (!document.querySelector(".stage .map") || e.target.closest?.("input, textarea, select")) return;
+  let k = { ArrowLeft: [-15, 0], ArrowRight: [15, 0], ArrowUp: [0, 8], ArrowDown: [0, -8] }[e.key];
+  if (e.key === "0") { rotZ = tilt = panX = panY = 0; zoom = 1; }
+  else if (k) { rotZ += k[0]; tilt = Math.min(TMAX, Math.max(0, tilt + k[1])); }
+  else return;
+  e.preventDefault();
+  let m = document.querySelector(".stage .map");
+  if (m) { m.style.transition = "transform var(--slow) var(--ease)"; placeMap(); setTimeout(() => (m.style.transition = ""), 400); }
+});
+document.addEventListener("pointerup", () => {
+  if (drag && drag.moved) setTimeout(() => document.body.classList.remove("panning"), 0);
+  drag = null;
+});
+// a drag shouldn't also count as a click on a room or a person
+document.addEventListener("click", (e) => { if (document.body.classList.contains("panning")) { e.stopPropagation(); e.preventDefault(); } }, true);
+document.addEventListener(
+  "wheel",
+  (e) => {
+    let st = e.target.closest(".stage, .canvas");
+    if (!st || !document.querySelector(".stage .map") || e.target.closest("aside, form, .tools, .bottom")) return;
+    e.preventDefault();
+    // trackpad: two-finger swipe sideways twists the floor (pinch still zooms)
+    if (!e.ctrlKey && Math.abs(e.deltaX) > Math.abs(e.deltaY)) {
+      rotZ -= e.deltaX * 0.25;
+      placeMap();
+      return;
+    }
+    let m = document.querySelector(".stage .map"),
+      r = m.getBoundingClientRect(),
+      cx = e.clientX - (r.left + r.width / 2),
+      cy = e.clientY - (r.top + r.height / 2),
+      z = Math.min(ZMAX, Math.max(ZMIN, zoom * Math.exp(-e.deltaY * 0.0015))),
+      k = z / zoom;
+    // keep the point under the cursor still while zooming
+    panX -= cx * (k - 1);
+    panY -= cy * (k - 1);
+    zoom = z;
+    placeMap();
+  },
+  { passive: false },
+);
+document.addEventListener("dblclick", (e) => {
+  if (!e.target.closest(".stage") || e.target.closest("button")) return;
+  zoom = 1;
+  panX = panY = rotZ = tilt = 0;
+  let m = document.querySelector(".stage .map");
+  if (m) { m.style.transition = "transform var(--slow) var(--ease)"; placeMap(); setTimeout(() => (m.style.transition = ""), 400); }
+});
+// Esc closes the chat column
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && typeof chatting === "function" && chatting()) go("Floor");
+});
+
+// Turn dial: grab the knob and turn it like a dial (for browsers that don't pass the trackpad rotate gesture)
+let dialDrag = null;
+const dialAngle = (el, e) => {
+  let r = el.getBoundingClientRect();
+  return (Math.atan2(e.clientY - (r.top + r.height / 2), e.clientX - (r.left + r.width / 2)) * 180) / Math.PI;
+};
+document.addEventListener("pointerdown", (e) => {
+  let d = e.target.closest(".dial");
+  if (!d) return;
+  e.preventDefault();
+  d.setPointerCapture?.(e.pointerId);
+  dialDrag = { el: d, a: dialAngle(d, e), rz: rotZ };
+  d.classList.add("turning");
+});
+document.addEventListener("pointermove", (e) => {
+  if (!dialDrag) return;
+  let a = dialAngle(dialDrag.el, e),
+    da = a - dialDrag.a;
+  if (da > 180) da -= 360;
+  if (da < -180) da += 360;
+  dialDrag.a = a;
+  dialDrag.rz += da;
+  rotZ = dialDrag.rz;
+  placeMap();
+});
+document.addEventListener("pointerup", () => {
+  if (dialDrag) dialDrag.el.classList.remove("turning");
+  dialDrag = null;
+});
+document.addEventListener("dblclick", (e) => {
+  if (!e.target.closest(".dial")) return;
+  rotZ = 0;
+  let m = document.querySelector(".stage .map");
+  if (m) { m.style.transition = "transform var(--slow) var(--ease)"; placeMap(); setTimeout(() => (m.style.transition = ""), 400); }
+});
