@@ -2,8 +2,10 @@
 // for nurses. The goal is LESS cognitive load: catch real deterioration early, without crying wolf.
 // Contract: createAgents({ floor }) -> { observe(event) -> task[] }
 //   tasks follow task.schema.json. Every task needs a plain-language reason.
+//   Optional: shiftStart = minutes after midnight the shift began (default 7 PM), used to read "by 4 AM".
+import { createTodos } from './todos.mjs';
 
-export function createAgents({ floor }) {
+export function createAgents({ floor, shiftStart }) {
   let n = 0;
   const assignee = {}; // bedId -> nurseId
   for (const nr of floor.nurses) for (const b of nr.assignedBedIds) assignee[b] = nr.id;
@@ -12,8 +14,13 @@ export function createAgents({ floor }) {
     assigneeId: (e.bedId && assignee[e.bedId]) || null, reason, source: 'agent', agent: 'baseline-rules',
   });
 
+  const todos = createTodos({ floor, assignee, shiftStart });
+
   function observe(e) {
+    todos.onEvent(e);
     switch (e.type) {
+      case 'message':
+        return todos.onMessage(e, () => `T-${++n}`);
       case 'nurse_assign':
         assignee[e.bedId] = e.nurseId;
         return [];
