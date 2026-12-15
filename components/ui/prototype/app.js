@@ -193,7 +193,7 @@ function adapt(d) {
 }
 function attentionList() {
   return live && !day
-    ? live.order.filter((n) => !resolved.has(n) && acts[n] !== "done" && (tv == null || Number(live.alerts[n].t) <= tv - live.start))
+    ? live.order.filter((n) => !resolved.has(n) && acts[n] !== "done" && Number(live.alerts[n].t) <= viewT() - live.start)
     : rooms.filter(issue);
 }
 function bedState(n) {
@@ -2150,7 +2150,7 @@ function render() {
         icon(day ? "sun" : "moon") +
           (day ? "Day" : "Night") +
           " shift · " +
-          clock(shift) +
+          '<span data-clock>' + clock(Math.floor(viewT())) + "</span>" +
           icon("chevron-down"),
         "toggleDay()",
         "bare time",
@@ -2174,7 +2174,7 @@ function render() {
           (room ? roomName(room) : "Med–Surg") +
           "</h1>" +
           (onFloor()
-            ? ""
+            ? liveBadge()
             : tag(
                 panel === "draft"
                   ? "Preview"
@@ -2197,6 +2197,7 @@ function render() {
       (onFloor() ? "" : pinned()) +
       '</div><div class="stage">' +
       floor() +
+      (onFloor() && !room ? '<div class="feedline" aria-live="polite"></div>' : "") +
       '</div><div class="bottom">' +
       (onFloor() && !room ? timelineBar() : "") +
       '<div class="zoom">' +
@@ -2221,7 +2222,10 @@ Promise.race([loadShift(), new Promise((r) => setTimeout(r, 3000, null))])
     shift = l.shift;
   })
   .catch(() => {})
-  .finally(render);
+  .finally(() => {
+    startStream();
+    render();
+  });
 // ---- To-Do view (ticket #43) ----
 // Tasks follow contract v1.1: kind "todo" (or floor tasks for this nurse), channel, status, dueT, evidence.
 // The pipeline can hand tasks in via window.rensoraTasks; until it does, a synthetic sample keeps the view full.
@@ -2429,7 +2433,9 @@ function todoHiddenNote() {
 const onFloor = () => page === "Floor",
   sideOpen = () => !!(panel || room || layer === "Needs Attention"),
   shiftStart = () => (live ? live.start : day ? 420 : 1140),
-  viewT = () => (tv == null ? shift : tv),
+  viewT = () => (tv == null ? (liveT == null ? shift : liveT) : tv),
+  liveEdge = () => (liveT == null ? shift : liveT),
+  feedClock = () => (tv == null ? "Live · " + clock(Math.floor(viewT())) : "Replay · " + clock(Math.floor(tv))),
   feeds = [
     ["cctv", "Room cams"],
     ["video", "Hallway cams"],
@@ -2443,7 +2449,7 @@ function feedStrip() {
     feeds
       .map(([ic, name]) => '<span title="' + name + ' · simulated feed">' + '<i class="dot"></i>' + icon(ic) + name + "</span>")
       .join("") +
-    "<small>" + (tv == null ? "Live · " + clock(shift) : "Replaying " + clock(tv)) + "</small></div>"
+    "<small data-feedclock>" + feedClock() + "</small></div>"
   );
 }
 // What happened / is scheduled during the shift, for the timeline under the map.
@@ -2473,19 +2479,29 @@ function timelineBar() {
       })
       .map((m) => '<i class="' + m.k + '" style="left:' + pct(m.at) + '" title="' + clock(m.at) + " · " + roomName(m.n) + " · " + esc(m.what) + '"></i>')
       .join("") +
-    '<b class="now" style="left:' + pct(shift) + '" title="Now"></b>' +
-    '<input type="range" aria-label="Scrub through the shift" min="' + start + '" max="' + Math.min(start + 720, shift) +
-    '" step="5" value="' + viewT() + '" onchange="tv=+this.value>=' + shift + '?null:+this.value;render()"></div>' +
+    '<b class="now" style="left:' + pct(liveEdge()) + '" title="Live"></b>' +
+    '<input type="range" aria-label="Scrub through the shift" min="' + start + '" max="' + (start + 720) +
+    '" step="1" value="' + Math.floor(viewT()) + '" onchange="scrub(+this.value)"></div>' +
     '<div class="ticks"><span>' + clock(start) + "</span><span>" +
-    (tv == null ? "Drag to replay the shift" : b("Back to live", "tv=null;render()", "link")) +
+    (tv == null ? "Drag back to replay" : b("Back to live", "tv=null;render()", "link")) +
     "</span><span>" + clock(start + 720) + "</span></div></div>"
   );
 }
 // Where each nurse is at the viewed minute: mostly in their rooms, sometimes at their station.
-function whereIs(i) {
-  let mine = roster(i),
-    k = Math.floor(viewT() / 15) + i * 3;
-  return !mine.length || k % 3 === 0 ? pts[i] : coords(mine[k % mine.length]);
+// Each nurse loops: walk (first ~4 min of a 15-min block), then stays in a room or at their station.
+function waypoint(i, k) {
+  let mine = roster(i);
+  return !mine.length || k % 3 === 0 ? { at: pts[i], room: 0 } : { at: coords(mine[k % mine.length]), room: mine[k % mine.length] };
+}
+function whereIs(i, t = viewT()) {
+  let u = t + i * 7,
+    k = Math.floor(u / 15),
+    p = (u % 15) / 4,
+    a = waypoint(i, k - 1).at,
+    z = waypoint(i, k).at;
+  if (p >= 1) return z;
+  let e = p * p * (3 - 2 * p);
+  return [a[0] + (z[0] - a[0]) * e, a[1] + (z[1] - a[1]) * e];
 }
 function gearList() {
   let occ = rooms.filter((n) => !vacant(n)),
@@ -2512,7 +2528,7 @@ function picture() {
   if (all || layer === "Equipment")
     html += gearList()
       .map(([name, ic, [x, y]], i) =>
-        '<button class="gear" style="--x:' + (x + 1.6) + "%;--y:" + (y + 2.5) + '%" title="' + name + '" aria-label="' + name + '" onclick="device(\'' + name + "')\">" + icon(ic) + "</button>",
+        '<button class="gear" data-gear="' + i + '" style="--x:' + (x + 1.6) + "%;--y:" + (y + 2.5) + '%" title="' + name + '" aria-label="' + name + '" onclick="device(\'' + name + "')\">" + icon(ic) + "</button>",
       )
       .join("");
   if (all || layer === "Staff")
@@ -2521,7 +2537,7 @@ function picture() {
         if (i === out) return "";
         let [x, y] = whereIs(i);
         return (
-          '<button class="who' + (layer === "Staff" ? " big" : "") + '" style="--x:' + (x - 1.4) + "%;--y:" + (y - 1) + '%" aria-label="' + esc(name) + ", " + roleOf(i) +
+          '<button class="who' + (layer === "Staff" ? " big" : "") + '" data-who="' + i + '" style="--x:' + (x - 1.4) + "%;--y:" + (y - 1) + '%" aria-label="' + esc(name) + ", " + roleOf(i) +
           '" onclick="view(\'staff\',' + i + ')"><i></i><span>' + esc(name.split(" ")[0]) + "</span></button>"
         );
       })
@@ -2531,8 +2547,98 @@ function picture() {
       .slice(0, layer === "Needs Attention" ? 12 : 4)
       .map((n) => {
         let hot = live ? live.alerts[n].priority === "stat" : n === 6 && !day;
-        return spot(...coords(n), hot ? "red" : "") + pin(...coords(n), num(n) + " · " + issue(n), "view('room'," + n + ")", hot ? "hot" : "warm");
+        return spot(...coords(n), hot ? "red" : "") + pin(...coords(n), num(n) + " · " + issue(n), "view('room'," + n + ")", (hot ? "hot" : "warm") + (fresh.has(n) ? " fresh" : ""));
       })
       .join("");
   return html;
+}
+
+// ---- Live stream: the synthetic shift plays like a live feed (1 shift minute per second) ----
+let liveT = null,
+  fresh = new Set(),
+  lastKey = "",
+  lastStops = {};
+const SPEED = 1,
+  TICK = 250;
+function startStream() {
+  let start = shiftStart(),
+    first = live ? Math.min(...Object.values(live.alerts).map((a) => Number(a.t))) : 0;
+  // join the stream a few minutes before the first thing worth seeing happens
+  liveT = live && isFinite(first) ? start + Math.max(0, first - 6) : shift - 10;
+  shift = Math.floor(liveT);
+  lastKey = streamKey();
+  setInterval(tick, TICK);
+}
+function liveBadge() {
+  return tv == null
+    ? '<span class="live-badge"><i></i>LIVE</span>'
+    : '<span class="live-badge replay">' + icon("history") + "REPLAY</span>";
+}
+function scrub(v) {
+  tv = v >= liveEdge() - 1 ? null : v;
+  fresh.clear();
+  lastKey = streamKey();
+  render();
+}
+function streamKey() {
+  return attentionList().join() + "|" + layer + "|" + (tv == null);
+}
+function caption(text) {
+  let el = document.querySelector(".feedline");
+  if (!el) return;
+  el.textContent = text;
+  el.classList.remove("show");
+  void el.offsetWidth;
+  el.classList.add("show");
+}
+function tick() {
+  let step = (SPEED * TICK) / 1000,
+    start = shiftStart(),
+    end = live ? live.shift : start + 720;
+  liveT += step;
+  if (liveT > end) liveT = start; // the synthetic feed loops back to the start of the shift
+  if (tv != null) {
+    tv += step;
+    if (tv >= liveT) tv = null;
+  }
+  shift = Math.floor(viewT());
+  if (setup || page !== "Floor" || room) return;
+  let busy = document.activeElement && document.activeElement.matches("input, select, textarea"),
+    key = streamKey();
+  if (key !== lastKey && !busy) {
+    let now = attentionList();
+    fresh = new Set(now.filter((n) => !lastKey.split("|")[0].split(",").includes(String(n))));
+    if (fresh.size && tv == null) caption("New · " + roomName([...fresh][0]) + " · " + issue([...fresh][0]));
+    lastKey = key;
+    return render();
+  }
+  // light updates: clock, people walking, camera captions
+  document.querySelectorAll("[data-clock]").forEach((el) => (el.textContent = clock(Math.floor(viewT()))));
+  let fc = document.querySelector("[data-feedclock]");
+  if (fc) fc.textContent = feedClock();
+  let r = document.querySelector(".timeline input");
+  if (r && document.activeElement !== r) r.value = Math.floor(viewT());
+  let nowMark = document.querySelector(".timeline .now");
+  if (nowMark) nowMark.style.left = (((liveEdge() - start) / 720) * 100).toFixed(2) + "%";
+  let gear = gearList();
+  document.querySelectorAll("[data-gear]").forEach((el) => {
+    let [x, y] = gear[+el.dataset.gear][2];
+    el.style.setProperty("--x", x + 1.6 + "%");
+    el.style.setProperty("--y", y + 2.5 + "%");
+  });
+  document.querySelectorAll("[data-who]").forEach((el) => {
+    let i = +el.dataset.who,
+      [x, y] = whereIs(i);
+    el.style.setProperty("--x", x - 1.4 + "%");
+    el.style.setProperty("--y", y - 1 + "%");
+    // a camera "sees" the nurse arrive somewhere new
+    let u = viewT() + i * 7,
+      k = Math.floor(u / 15),
+      stop = waypoint(i, k);
+    if ((u % 15) / 4 >= 1 && lastStops[i] !== k) {
+      if (lastStops[i] != null && tv == null && (k + i) % 2 === 0)
+        caption(stop.room ? "Room cam · " + names[i].split(" ")[0] + " entered " + roomName(stop.room) : "Hallway cam · " + names[i].split(" ")[0] + " back at Station " + (stations[i] || ""));
+      lastStops[i] = k;
+    }
+  });
 }
