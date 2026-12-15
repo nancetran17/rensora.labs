@@ -193,7 +193,7 @@ function adapt(d) {
 }
 function attentionList() {
   return live && !day
-    ? live.order.filter((n) => !resolved.has(n) && acts[n] !== "done")
+    ? live.order.filter((n) => !resolved.has(n) && acts[n] !== "done" && (tv == null || Number(live.alerts[n].t) <= tv - live.start))
     : rooms.filter(issue);
 }
 function bedState(n) {
@@ -246,6 +246,7 @@ let page = "Floor",
   census = 22,
   hits = [],
   out = -1,
+  tv = null,
   playing,
   toastTimer,
   acts = {},
@@ -274,6 +275,7 @@ function go(v) {
   zoom = 1;
   question = "";
   hits = [];
+  tv = null;
   layer = "All areas";
   if (v === "Predict") {
     mode = "ed";
@@ -433,6 +435,7 @@ function floor() {
       );
     })
     .join("");
+  if (page === "Floor" && !["draft", "staff", "move"].includes(panel)) return map(html + picture());
   if (panel === "draft")
     return map(
       html +
@@ -959,12 +962,17 @@ function sidebar() {
     open = day ? items : items.filter((n) => !acts[n]),
     working = day ? [] : items.filter((n) => acts[n] === "approved");
   return (
-    h(
-      (day ? "Discharge rush" : "Needs attention") +
-        ' <span class="count">' +
-        open.length +
-        "</span>",
-    ) +
+    (page === "Floor"
+      ? row(
+          h((day ? "Discharge rush" : "Needs attention") + ' <span class="count">' + open.length + "</span>"),
+          b(icon("x"), "layer='All areas';render()", "bare"),
+        )
+      : h(
+          (day ? "Discharge rush" : "Needs attention") +
+            ' <span class="count">' +
+            open.length +
+            "</span>",
+        )) +
     (day
       ? p("Six orders signed · Two patients ready") +
         b("Compare transport coverage", "simulation('transport')", "green") +
@@ -974,7 +982,9 @@ function sidebar() {
       ? h('In progress <span class="count">' + working.length + "</span>") +
         working.map(task).join("")
       : "") +
-    (!day && !decline && moved < 0 && !live
+    (page === "Floor"
+      ? ""
+      : (!day && !decline && moved < 0 && !live
       ? b(
           icon("users") + "Review incoming admissions" + icon("chevron-right"),
           "move()",
@@ -994,7 +1004,7 @@ function sidebar() {
         "</small>",
       b("Reset shift", "location.reload()", "link"),
     ) +
-    "</section>"
+    "</section>")
   );
 }
 function roomLink(n) {
@@ -2155,7 +2165,7 @@ function render() {
     ? todoView()
     : ["Simulate", "Predict"].includes(page)
     ? simulationUI()
-    : '<div class="layout"><div class="canvas"><div class="asktop">' +
+    : '<div class="layout' + (onFloor() && !sideOpen() ? " full" : "") + '"><div class="canvas"><div class="asktop">' +
       askBar() +
       '</div><div class="tools">' +
       group(
@@ -2163,16 +2173,18 @@ function render() {
           "<h1>5 West / " +
           (room ? roomName(room) : "Med–Surg") +
           "</h1>" +
-          tag(
-            panel === "draft"
-              ? "Preview"
-              : '<i class="dot"></i> ' + (live && !day ? "Shift data" : "Demo"),
-          ),
+          (onFloor()
+            ? ""
+            : tag(
+                panel === "draft"
+                  ? "Preview"
+                  : '<i class="dot"></i> ' + (live && !day ? "Shift data" : "Demo"),
+              )),
       ) +
       (room || panel === "draft"
         ? ""
         : '<div class="tabs">' +
-          ["All areas", "Staff", "Equipment", "Alerts"]
+          ["All areas", "Staff", "Equipment", "Needs Attention"]
             .map((v, i) =>
               b(
                 icon(["layout-grid", "users", "monitor", "bell"][i]) + v,
@@ -2182,16 +2194,20 @@ function render() {
             )
             .join("") +
           "</div>") +
-      pinned() +
+      (onFloor() ? "" : pinned()) +
       '</div><div class="stage">' +
       floor() +
-      '</div><div class="bottom"><div class="zoom">' +
+      '</div><div class="bottom">' +
+      (onFloor() && !room ? timelineBar() : "") +
+      '<div class="zoom">' +
       b(icon("plus"), "zoom=Math.min(1.6,zoom+.2);render()") +
       b(icon("minus"), "zoom=Math.max(.6,zoom-.2);render()") +
       b(icon("maximize"), "zoom=1;render()") +
-      "</div></div></div><aside>" +
-      sidebar() +
-      "</aside></div>";
+      "</div>" +
+      (onFloor() ? feedStrip() : "") +
+      "</div></div>" +
+      (onFloor() && !sideOpen() ? "" : "<aside>" + sidebar() + "</aside>") +
+      "</div>";
   lucide.createIcons();
 }
 // Show the real shift when it's reachable; otherwise (or after 3 s) keep the built-in sample so the demo never breaks.
@@ -2406,4 +2422,117 @@ function todoHiddenNote() {
         off.map((c) => (todoIcons[c] || todoIcons.floor)[1]).join(", ") +
         " are hidden because no source is connected.</span>" + b("Connect sources", "profilePanel()") + "</div>"
     : "";
+}
+
+// ---- Floor tab: one clean, live picture of the whole floor ----
+// Synthetic feeds stand in for room + hallway cameras, inventory, EHR and audio. Nothing real is connected.
+const onFloor = () => page === "Floor",
+  sideOpen = () => !!(panel || room || layer === "Needs Attention"),
+  shiftStart = () => (live ? live.start : day ? 420 : 1140),
+  viewT = () => (tv == null ? shift : tv),
+  feeds = [
+    ["cctv", "Room cams"],
+    ["video", "Hallway cams"],
+    ["package", "Inventory"],
+    ["database", "EHR"],
+    ["mic", "Audio"],
+  ];
+function feedStrip() {
+  return (
+    '<div class="sources" aria-label="Data sources">' +
+    feeds
+      .map(([ic, name]) => '<span title="' + name + ' · simulated feed">' + '<i class="dot"></i>' + icon(ic) + name + "</span>")
+      .join("") +
+    "<small>" + (tv == null ? "Live · " + clock(shift) : "Replaying " + clock(tv)) + "</small></div>"
+  );
+}
+// What happened / is scheduled during the shift, for the timeline under the map.
+function marks() {
+  let start = shiftStart(),
+    out = [];
+  if (live)
+    for (let n in live.log)
+      for (let t of live.log[n])
+        if (t.kind === "rapid_assessment" || t.kind === "give_med" || t.kind === "bed_turnover")
+          out.push({ at: start + Number(t.t), n: +n, k: t.kind === "rapid_assessment" ? "hot" : t.kind === "give_med" ? "med" : "bed", what: kindName(t) });
+  if (!live && !day)
+    out.push({ at: 1195, n: 6, k: "hot", what: "Pain reassessment" }, { at: 1220, n: 9, k: "bed", what: "Transport" });
+  if (day) discharges.forEach(([n, t], i) => out.push({ at: 480 + i * 45, n, k: "bed", what: "Discharge · " + t }));
+  return out.filter((m) => m.at >= start && m.at <= start + 720);
+}
+function timelineBar() {
+  let start = shiftStart(),
+    pct = (m) => (((m - start) / 720) * 100).toFixed(2) + "%",
+    seen = new Set();
+  return (
+    '<div class="timeline"><div class="track">' +
+    marks()
+      .filter((m) => {
+        let key = m.k + Math.round((m.at - start) / 6);
+        return seen.has(key) ? false : seen.add(key);
+      })
+      .map((m) => '<i class="' + m.k + '" style="left:' + pct(m.at) + '" title="' + clock(m.at) + " · " + roomName(m.n) + " · " + esc(m.what) + '"></i>')
+      .join("") +
+    '<b class="now" style="left:' + pct(shift) + '" title="Now"></b>' +
+    '<input type="range" aria-label="Scrub through the shift" min="' + start + '" max="' + Math.min(start + 720, shift) +
+    '" step="5" value="' + viewT() + '" onchange="tv=+this.value>=' + shift + '?null:+this.value;render()"></div>' +
+    '<div class="ticks"><span>' + clock(start) + "</span><span>" +
+    (tv == null ? "Drag to replay the shift" : b("Back to live", "tv=null;render()", "link")) +
+    "</span><span>" + clock(start + 720) + "</span></div></div>"
+  );
+}
+// Where each nurse is at the viewed minute: mostly in their rooms, sometimes at their station.
+function whereIs(i) {
+  let mine = roster(i),
+    k = Math.floor(viewT() / 15) + i * 3;
+  return !mine.length || k % 3 === 0 ? pts[i] : coords(mine[k % mine.length]);
+}
+function gearList() {
+  let occ = rooms.filter((n) => !vacant(n)),
+    sick = occ.filter((n) => acuity(n) >= 4).concat(occ).slice(0, 4),
+    t = Math.floor(viewT() / 30),
+    hall = [[38, 58], [64, 40], [50, 50]];
+  return [
+    ...sick.map((n, i) => ["IV pump " + (i + 1), "droplet", coords(n), n]),
+    ["Portable monitor", "monitor", coords(attentionList()[0] || occ[t % occ.length]), attentionList()[0] || 0],
+    ["Wheelchair 1", "accessibility", hall[t % 3], 0],
+    ["Wheelchair 2", "accessibility", coords(occ[(t * 5) % occ.length]), 0],
+    ["Crash cart", "heart-pulse", [57, 47], 0],
+    ["Supply cart", "package", hall[(t + 1) % 3], 0],
+  ];
+}
+function picture() {
+  let all = layer === "All areas",
+    html = "";
+  // room state tint: needs attention (red/amber), being cleaned (blue), empty and ready (green)
+  if (all || layer === "Needs Attention")
+    for (let n of rooms) {
+      if (live && vacant(n)) html += spot(...coords(n), bedState(n) === "Needs cleaning" ? "clean" : "ok faint");
+    }
+  if (all || layer === "Equipment")
+    html += gearList()
+      .map(([name, ic, [x, y]], i) =>
+        '<button class="gear" style="--x:' + (x + 1.6) + "%;--y:" + (y + 2.5) + '%" title="' + name + '" aria-label="' + name + '" onclick="device(\'' + name + "')\">" + icon(ic) + "</button>",
+      )
+      .join("");
+  if (all || layer === "Staff")
+    html += names
+      .map((name, i) => {
+        if (i === out) return "";
+        let [x, y] = whereIs(i);
+        return (
+          '<button class="who' + (layer === "Staff" ? " big" : "") + '" style="--x:' + (x - 1.4) + "%;--y:" + (y - 1) + '%" aria-label="' + esc(name) + ", " + roleOf(i) +
+          '" onclick="view(\'staff\',' + i + ')"><i></i><span>' + esc(name.split(" ")[0]) + "</span></button>"
+        );
+      })
+      .join("");
+  if (all || layer === "Needs Attention")
+    html += attentionList()
+      .slice(0, layer === "Needs Attention" ? 12 : 4)
+      .map((n) => {
+        let hot = live ? live.alerts[n].priority === "stat" : n === 6 && !day;
+        return spot(...coords(n), hot ? "red" : "") + pin(...coords(n), num(n) + " · " + issue(n), "view('room'," + n + ")", hot ? "hot" : "warm");
+      })
+      .join("");
+  return html;
 }

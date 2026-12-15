@@ -1192,3 +1192,170 @@ button.avatar {
     font-size: 12px;
   }
 }
+/* Floor tab: one clean live picture */
+.layout.full {
+  grid-template-columns: minmax(0, 1fr);
+}
+.layout.full .map {
+  width: min(100%, calc((76dvh - 56px) * 1.776));
+}
+.spot.clean {
+  background: #3b82f626;
+  border-color: #5b9bf0;
+  box-shadow: none;
+}
+.spot.ok.faint {
+  background: #16bc6014;
+  border-color: #16955455;
+  box-shadow: none;
+}
+.who,
+.gear {
+  position: absolute;
+  left: var(--x);
+  top: var(--y);
+  translate: -50% -50%;
+  z-index: 3;
+  transition: left 0.6s, top 0.6s;
+}
+.who {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px 2px 3px;
+  border: 0;
+  border-radius: 99px;
+  background: #ffffffe6;
+  box-shadow: 0 1px 4px #112f2422;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #14261d;
+}
+.who i {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--g);
+  border: 2px solid white;
+  box-shadow: 0 0 0 1px var(--g);
+}
+.who.big {
+  font-size: 13.5px;
+  padding: 4px 10px 4px 5px;
+}
+.gear {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 1px solid #cfd8e3;
+  border-radius: 7px;
+  background: #f4f8fd;
+  color: #33557a;
+}
+.gear svg {
+  width: 14px;
+  height: 14px;
+}
+.who:hover,
+.gear:hover {
+  filter: brightness(0.96);
+  z-index: 6;
+}
+.bottom {
+  flex-wrap: wrap;
+  row-gap: 12px;
+}
+.timeline {
+  flex: 1 0 100%;
+  max-width: 900px;
+  margin: 0 auto;
+}
+.timeline .track {
+  position: relative;
+  height: 22px;
+}
+.timeline .track:before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 10px;
+  height: 2px;
+  background: var(--l);
+}
+.timeline .track i,
+.timeline .track .now {
+  position: absolute;
+  top: 5px;
+  width: 3px;
+  height: 12px;
+  border-radius: 2px;
+  translate: -50% 0;
+  background: #9aa8a0;
+}
+.timeline .track i.hot {
+  background: #e63d2c;
+}
+.timeline .track i.med {
+  background: #ffbe49;
+}
+.timeline .track i.bed {
+  background: #5b9bf0;
+}
+.timeline .track .now {
+  width: 2px;
+  height: 20px;
+  top: 1px;
+  background: var(--g);
+}
+.timeline input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  margin: 0;
+  opacity: 0.55;
+  accent-color: var(--g);
+  background: transparent;
+  cursor: pointer;
+}
+.timeline .ticks {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  color: var(--m);
+}
+.timeline .ticks .link {
+  padding: 0;
+  font-size: 12px;
+}
+.sources {
+  margin-left: auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  font-size: 12px;
+  color: var(--m);
+}
+.sources span {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.sources svg {
+  width: 13px;
+  height: 13px;
+}
+.sources .dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #16bc60;
+  display: inline-block;
+}
+.sources small {
+  color: var(--g);
+  font-weight: 600;
+}
