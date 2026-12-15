@@ -2247,7 +2247,24 @@ function render() {
       (onFloor() && !sideOpen() ? "" : "<aside>" + sidebar() + "</aside>") +
       "</div>";
   lucide.createIcons();
+  centerFilters();
+  requestAnimationFrame(centerFilters);
 }
+// The filters sit exactly halfway between the building/floor picker and the sources pill.
+function centerFilters() {
+  let t = document.querySelector(".floorview:not(.chatleft) .tools"),
+    a = document.querySelector(".floorview .hero .picker"),
+    z = document.querySelector(".floorview .srctop .sources"),
+    c = document.querySelector(".floorview .canvas");
+  if (!t || !a || !z || !c || innerWidth < 761) { if (t) t.style.left = t.style.width = t.style.translate = ""; return; }
+  let mid = (a.getBoundingClientRect().right + z.getBoundingClientRect().left) / 2 - c.getBoundingClientRect().left;
+  let tb = t.querySelector(".tabs");
+  if (!tb) return;
+  t.style.width = "max-content"; t.style.translate = "0 0"; t.style.alignItems = "flex-start";
+  t.style.left = mid - tb.offsetWidth / 2 - tb.offsetLeft + "px";
+}
+addEventListener("resize", centerFilters);
+document.fonts?.ready.then(centerFilters);
 // Show the real shift when it's reachable; otherwise (or after 3 s) keep the built-in sample so the demo never breaks.
 Promise.race([loadShift(), new Promise((r) => setTimeout(r, 3000, null))])
   .then((l) => {

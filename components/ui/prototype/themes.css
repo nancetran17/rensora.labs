@@ -297,3 +297,13 @@ body[data-theme] .floorview .srctop .sources { align-self: center; }
   body[data-theme] .floorview .asktop .hero .eyebrow, body[data-theme] .floorview .srctop .sources { font-size: 14px; letter-spacing: .16em; }
   body[data-theme] .floorview .tabs button { font-size: 14px; }
 }
+/* all three chunks share the filters' pill-bar look */
+@media (min-width: 761px) {
+  body[data-theme] .floorview .hero .picker, body[data-theme] .floorview .srctop .sources {
+    background: var(--soft); border-radius: var(--r-full); padding: 3px var(--s2); min-height: 38px; box-sizing: border-box; display: inline-flex; align-items: center; }
+  body[data-theme] .floorview .srctop .sources { padding: 3px var(--s4); }
+  body[data-theme] .floorview .srctop .sources:hover { background: var(--soft); color: var(--ink); filter: brightness(1.15); }
+  body[data-theme] .floorview .hero .pick { margin: 0; padding: 6px var(--s3); }
+  body[data-theme] .floorview .hero .eyebrow > .pulse { display: none; }
+  body[data-theme] .floorview .hero .eyebrow:has(> .pulse) .picker::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--alert); margin: 0 2px 0 var(--s2); animation: blink 2.4s var(--ease) infinite; }
+}
