@@ -3,7 +3,10 @@
 //   floor  : starting state (floor.schema.json)
 //   events : ordered list (event.schema.json)
 //   truth  : answer key used by other stations' evals
-//            { deteriorations: [{patientId, onset}], artifacts: [{patientId, t}], final: floor }
+//            { deteriorations: [{patientId, onset}], artifacts: [{patientId, t}], final: floor,
+//              messages: [{ eventId, t, nurseId, patientId, bedId, channel, from, text,
+//                           followUp (what the nurse needs to do, or null for FYI),
+//                           doneEventId, doneT (the capture that shows it happened, or null if never done) }] }
 // Everything here is synthetic. Same seed in, same shift out (determinism is a guard metric).
 
 export const SCENARIOS = {
@@ -182,6 +185,13 @@ export function simulate({ scenario = 'night', seed = 1 } = {}) {
 
   scheduleFallRisk({ raw, patients, cfg, scenario, seed });
 
+  // nurse messages: requests on every channel, most later closed by a voice/video capture
+  const msgPlan = planMessages({ cfg, scenario, seed, patients, discharges, assignment: Object.fromEntries(occBeds.map((b, i) => [b, bedside[i % bedside.length]])) });
+  for (const m of msgPlan) {
+    push({ t: m.t, type: 'message', patientId: m.patientId, bedId: m.bedId, nurseId: m.nurseId, payload: { channel: m.channel, from: m.from, text: m.text }, key: `req${m.n}` });
+    if (m.doneT !== null) push({ t: m.doneT, type: 'message', patientId: m.patientId, bedId: m.bedId, nurseId: m.nurseId, payload: { channel: m.doneChannel, from: m.nurseId, text: m.doneText }, key: `done${m.n}` });
+  }
+
   // ---- order and apply to ground truth
   const byTime = (a, b) => a.t - b.t || a.type.localeCompare(b.type);
   raw.sort(byTime);
@@ -189,6 +199,7 @@ export function simulate({ scenario = 'night', seed = 1 } = {}) {
   // shifts the random sequence behind the rest of the shift (same seed, same shift).
   const admitRand = rng((seed ^ 0x5a17ad) >>> 0);
   const events = [];
+  const idOfKey = {};
   for (let i = 0; i < raw.length; i++) {
     const e = raw[i];
     if (e.type === 'fall_risk') {
@@ -204,10 +215,79 @@ export function simulate({ scenario = 'night', seed = 1 } = {}) {
       // the assignment lands right after the admit, so a second admit in the same minute sees it
       raw.splice(i + 1, raw.length, ...(assign ? [assign] : []), ...[...raw.slice(i + 1), ...vitals].sort(byTime));
     }
+    if (e.key) idOfKey[e.key] = `E-${events.length + 1}`;
     events.push({ id: `E-${events.length + 1}`, t: e.t, type: e.type, bedId: e.bedId ?? null, patientId: e.patientId ?? null, nurseId: e.nurseId ?? null, payload: stripUndefined(e.payload) });
   }
   state.t = cfg.minutes;
-  return { floor, events, truth: { deteriorations, artifacts, final: state } };
+  const messages = [...msgPlan].sort((a, b) => a.t - b.t || a.n - b.n).map((m) => ({ eventId: idOfKey[`req${m.n}`], t: m.t, nurseId: m.nurseId, patientId: m.patientId, bedId: m.bedId, channel: m.channel, from: m.from, text: m.text, followUp: m.followUp, doneEventId: m.doneT === null ? null : idOfKey[`done${m.n}`], doneT: m.doneT }));
+  return { floor, events, truth: { deteriorations, artifacts, final: state, messages } };
+}
+
+// ---- nurse messages
+// Each template: who sends it, on which channel, what it says, what it asks for (null = FYI only),
+// and what the nurse says into voice/video capture once it's done. `due` = minutes until the work is due.
+const SHIFT_START_HOUR = { night: 19, day: 7 };
+const MESSAGE_TEMPLATES = [
+  { channel: 'email', from: 'Pharmacy', due: [60, 180], text: (x) => `Vancomycin trough due at ${x.dueClock} for ${x.bed} (${x.alias}). Please draw before the next dose.`, followUp: (x) => `Draw vancomycin trough for ${x.bed} by ${x.dueClock}`, done: (x) => `trough drawn on ${x.bed}, sent to lab` },
+  { channel: 'email', from: 'Pharmacy', text: (x) => `${x.bed}: IV antibiotic can switch to oral per ID. Please confirm the patient can swallow pills.`, followUp: (x) => `Confirm ${x.bed} can take oral meds and reply to pharmacy`, done: (x) => `${x.bed} swallowing fine, told pharmacy OK to switch to PO` },
+  { channel: 'email', from: 'Lab', text: (x) => `Potassium on ${x.bed} came back hemolyzed. Please redraw.`, followUp: (x) => `Redraw potassium on ${x.bed}`, done: (x) => `K redrawn on ${x.bed}, tube sent down` },
+  { channel: 'email', from: 'Lab', text: (x) => `Blood culture bottle for ${x.bed} received without a label. Please recollect.`, followUp: (x) => `Recollect blood culture on ${x.bed}`, done: (x) => `blood cultures recollected on ${x.bed}, labeled and sent` },
+  { channel: 'sms', from: 'Charge Nurse Ortiz', text: (x) => `Can you get ${x.bed} up to the chair for a bit? Team wants them moving.`, followUp: (x) => `Get ${x.bed} up to the chair`, done: (x) => `${x.bed} up in the chair, tolerated well` },
+  { channel: 'sms', from: 'Charge Nurse Ortiz', text: (x) => `Bed huddle soon. Can you update the whiteboard in ${x.bed}?`, followUp: (x) => `Update the whiteboard in ${x.bed}`, done: (x) => `whiteboard in ${x.bed} updated` },
+  { channel: 'sms', from: 'Family Liaison', text: (x) => `${x.alias}'s daughter called asking for an update. Can you call her back?`, followUp: (x) => `Call back ${x.alias}'s daughter (${x.bed})`, done: (x) => `called ${x.alias}'s daughter back, updated her on the plan` },
+  { channel: 'sms', from: 'Family Liaison', text: (x) => `FYI: ${x.alias}'s son is visiting around ${x.dueClock}. No action needed.`, due: [60, 240], followUp: null },
+  { channel: 'chat', from: 'Case Management', text: (x) => `Need today's mobility note for ${x.bed} to send the rehab referral.`, followUp: (x) => `Chart a mobility note for ${x.bed} for case management`, done: (x) => `mobility note charted for ${x.bed}, case management can send the referral` },
+  { channel: 'chat', from: 'Case Management', text: (x) => `Does ${x.alias} (${x.bed}) have a ride home arranged? Please ask.`, followUp: (x) => `Ask ${x.bed} about a ride home`, done: (x) => `${x.bed} says son is driving them home, told case management` },
+  { channel: 'chat', from: 'Case Management', text: (x) => `FYI: insurance auth for ${x.bed} came through.`, followUp: null },
+  { channel: 'self', fromSelf: true, due: [60, 180], text: (x) => `call PT about ${x.bed} at ${x.dueClock}`, followUp: (x) => `Call PT about ${x.bed} at ${x.dueClock}`, done: (x) => `called PT about ${x.bed}, eval set for the morning` },
+  { channel: 'self', fromSelf: true, text: (x) => `recheck pain on ${x.bed} after the dose`, followUp: (x) => `Recheck pain on ${x.bed}`, done: (x) => `pain recheck on ${x.bed}, down to 3 out of 10` },
+  { channel: 'ehr', from: 'EHR Inbox', text: (x) => `Intake and output for ${x.bed} not charted in the last 8 hours.`, followUp: (x) => `Chart intake and output for ${x.bed}`, done: (x) => `I and O charted for ${x.bed}` },
+  { channel: 'ehr', from: 'EHR Inbox', text: (x) => `New order for ${x.bed}: daily weight. Please acknowledge.`, followUp: (x) => `Acknowledge daily weight order and weigh ${x.bed}`, done: (x) => `weighed ${x.bed}, order acknowledged` },
+  { channel: 'voice', from: 'Voice capture (hallway)', text: (x) => `can someone bring ${x.bed} a warm blanket`, followUp: (x) => `Bring ${x.bed} a warm blanket`, done: (x) => `warm blanket in ${x.bed}` },
+  { channel: 'voice', from: 'Voice capture (hallway)', text: (x) => `${x.bed} is asking for more water`, followUp: (x) => `Bring ${x.bed} water`, done: (x) => `fresh water at bedside in ${x.bed}` },
+];
+
+function clockAt(scenario, t) {
+  const mins = ((SHIFT_START_HOUR[scenario] ?? 0) * 60 + t) % 1440;
+  const h = Math.floor(mins / 60), m = mins % 60;
+  return `${h % 12 || 12}${m ? `:${String(m).padStart(2, '0')}` : ''} ${h < 12 ? 'AM' : 'PM'}`;
+}
+
+/** Plan 4-8 messages per bedside nurse about their own patients. Uses its own random stream so the rest of the shift is unchanged. */
+function planMessages({ cfg, scenario, seed, patients, discharges, assignment }) {
+  const rand = rng((Math.imul(seed, 2654435761) ^ (scenario === 'day' ? 0x5eed : 0x6d5a1e)) >>> 0);
+  const pick = (arr) => arr[Math.floor(rand() * arr.length)];
+  const between = ([lo, hi]) => lo + Math.floor(rand() * (hi - lo + 1));
+  const byNurse = {};
+  for (const p of patients) {
+    const n = assignment[p.bedId];
+    if (n) (byNurse[n.id] ??= { nurse: n, patients: [] }).patients.push(p);
+  }
+  const plan = [];
+  for (const { nurse, patients: mine } of Object.values(byNurse)) {
+    const count = 4 + Math.floor(rand() * 5);
+    for (let k = 0; k < count; k++) {
+      const p = pick(mine);
+      const leave = discharges.find((d) => d.patientId === p.id)?.leave ?? cfg.minutes;
+      let tpl = pick(MESSAGE_TEMPLATES);
+      for (let tries = 0; tries < 5 && plan.some((m) => m.bedId === p.bedId && m.tpl === tpl); tries++) tpl = pick(MESSAGE_TEMPLATES);
+      const t = 10 + Math.floor(rand() * Math.max(1, leave - 120));
+      const dueT = tpl.due ? Math.round((t + between(tpl.due)) / 30) * 30 : null;
+      const x = { bed: p.bedId, alias: p.alias, dueClock: dueT === null ? '' : clockAt(scenario, dueT) };
+      let doneT = null;
+      if (tpl.followUp && rand() < 0.8) {
+        const start = dueT !== null ? Math.max(t + 10, dueT - 15) : t + 10;
+        doneT = Math.min(start + between([5, 90]), leave - 1, cfg.minutes - 1);
+        if (doneT <= t) doneT = null;
+      }
+      plan.push({ n: plan.length, tpl, t, nurseId: nurse.id, patientId: p.id, bedId: p.bedId, channel: tpl.channel, from: tpl.fromSelf ? nurse.id : tpl.from, text: tpl.text(x),
+        followUp: tpl.followUp ? tpl.followUp(x) : null, doneT, doneChannel: rand() < 0.75 ? 'voice' : 'video', doneText: tpl.followUp ? tpl.done(x) : null });
+    }
+  }
+  // the To-Do view should always have something still open
+  const actionable = plan.filter((m) => m.followUp);
+  if (actionable.length && actionable.every((m) => m.doneT !== null)) actionable[actionable.length - 1].doneT = null;
+  return plan;
 }
 
 /**
