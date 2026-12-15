@@ -78,3 +78,10 @@ body[data-theme] .tabs .on { background: var(--soft); }
 body[data-theme] nav button { border-color: transparent; }
 body[data-theme] nav .on { border-color: var(--ink); }
 body[data-theme] form input { background: transparent; }
+body[data-theme] .green, body[data-theme] .green:hover { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+body[data-theme] input[type="range"] { accent-color: var(--ink); }
+body[data-theme] dialog { background: var(--paper); color: var(--ink); border: 1px solid var(--line); }
+body[data-theme] dialog::backdrop { background: #2d2c2a33; backdrop-filter: blur(3px); }
+body[data-theme] .demo { background: var(--soft); border-color: var(--line); }
+body[data-theme] .onboard, body[data-theme] section { background: transparent; }
+body[data-theme] .choice.on { background: var(--soft); border-color: var(--ink); }

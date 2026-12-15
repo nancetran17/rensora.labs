@@ -2117,11 +2117,12 @@ function disconnect(id) {
   profilePanel();
   toast(connOf(id).name + " disconnected. Its items are hidden from To-Do.");
 }
-// V2 rebrand preview: ?theme=sand|plan|sora (remembered), ?theme=off to go back
+// Connected Sky look. Default sand; ?theme=plan|sora to preview others, ?theme=off for the old look
 const theme = (() => {
   const q = new URLSearchParams(location.search).get("theme");
   if (q) localStorage.setItem("rensora-theme", q === "off" ? "" : q);
-  return localStorage.getItem("rensora-theme") || "";
+  const t = localStorage.getItem("rensora-theme");
+  return t === null ? "sand" : t; // V2 default: Raked sand
 })();
 if (theme) document.body.dataset.theme = theme;
 const brand = () =>

@@ -1313,7 +1313,7 @@ button.avatar {
   top: 1px;
   background: var(--g);
 }
-.timeline input {
+.timeline .track input {
   position: absolute;
   inset: 0;
   width: 100%;
