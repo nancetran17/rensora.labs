@@ -7,11 +7,13 @@
 // Everything here is synthetic. Same seed in, same shift out (determinism is a guard metric).
 
 export const SCENARIOS = {
-  night: { minutes: 720, census: 22, deteriorations: 2, artifacts: 2, discharges: 0, admits: 1, callLightsPerHour: 5 },
+  night: { minutes: 720, census: 22, deteriorations: 2, artifacts: 2, discharges: 0, admits: 1, callLightsPerHour: 5, sickCalls: 2, floatArrivals: 1 },
   day: { minutes: 720, census: 23, deteriorations: 1, artifacts: 1, discharges: 6, admits: 4, callLightsPerHour: 8 },
 };
 
 const DIAGNOSES = ['pneumonia', 'CHF exacerbation', 'cellulitis', 'COPD exacerbation', 'post-op hip', 'sepsis (resolving)', 'GI bleed (stable)', 'pyelonephritis', 'DKA (resolved)', 'AFib RVR (controlled)'];
+const SICK_REASONS = ['sick call', 'sick call (flu symptoms)', 'sick call (family emergency)'];
+const FLOAT_ALIASES = ['Adeyemi', 'Lindqvist', 'Moreau', 'Tanaka', 'Haddad', 'Castillo'];
 const ALIASES = ['Juniper', 'Rowan', 'Sage', 'Wren', 'Ash', 'Briar', 'Cedar', 'Dove', 'Ember', 'Fern', 'Hazel', 'Iris', 'Jade', 'Kit', 'Lark', 'Moss', 'Nova', 'Oak', 'Pip', 'Quill', 'Reed', 'Sky', 'Tansy', 'Umber', 'Vale', 'Willow', 'Yarrow', 'Zinnia'];
 
 function rng(seed) {
@@ -158,6 +160,26 @@ export function simulate({ scenario = 'night', seed = 1 } = {}) {
     push({ t, type: 'admit', patientId: id, bedId: null, payload: { patient: { id, bedId: null, alias: pick(ALIASES), age: 25 + Math.floor(rand() * 65), acuity: 2 + Math.floor(rand() * 3), diagnosis: pick(DIAGNOSES), vitals: baselineVitals(rand), status: 'admitted' } } });
   }
 
+  // staffing storyline (night): bedside nurses call out sick around minute 60, a float nurse arrives
+  // around minute 120. Beds are left uncovered on purpose: agents suggest coverage, a human approves it.
+  // Uses its own RNG stream so the rest of the shift is unchanged by this storyline.
+  if (cfg.sickCalls || cfg.floatArrivals) {
+    const srand = rng((seed ^ 0x51c4ca11) >>> 0);
+    const out = [...bedside];
+    for (let k = 0; k < (cfg.sickCalls ?? 0) && out.length; k++) {
+      const nurse = out.splice(Math.floor(srand() * out.length), 1)[0];
+      const t = 55 + Math.floor(srand() * 11) + k;
+      push({ t, type: 'nurse_absent', nurseId: nurse.id, payload: { reason: SICK_REASONS[Math.floor(srand() * SICK_REASONS.length)] } });
+    }
+    let nid = nurses.length + 1;
+    for (let k = 0; k < (cfg.floatArrivals ?? 0); k++) {
+      const id = `N-${String(nid++).padStart(2, '0')}`;
+      const t = 115 + Math.floor(srand() * 11) + k * 60;
+      const nurse = { id, alias: `RN ${FLOAT_ALIASES[Math.floor(srand() * FLOAT_ALIASES.length)]}`, role: 'bedside', station: ['A', 'B', 'C'][Math.floor(srand() * 3)], assignedBedIds: [], status: 'on_duty', float: true };
+      push({ t, type: 'nurse_arrive', nurseId: id, payload: { nurse } });
+    }
+  }
+
   // ---- order and apply to ground truth
   raw.sort((a, b) => a.t - b.t || a.type.localeCompare(b.type));
   const events = [];
@@ -183,6 +205,12 @@ function applyTruth(s, e) {
       s.nurses.find((n) => n.id === e.nurseId).assignedBedIds.push(e.bedId);
       break;
     }
+    case 'nurse_absent': {
+      const n = s.nurses.find((x) => x.id === e.nurseId);
+      n.status = 'absent'; n.assignedBedIds = [];
+      break;
+    }
+    case 'nurse_arrive': s.nurses.push(clone(e.payload.nurse)); break;
     case 'vitals': pat(e.patientId).vitals = { ...e.payload.vitals }; break;
     case 'discharge_order': pat(e.patientId).status = 'discharge_pending'; break;
     case 'discharge': {
