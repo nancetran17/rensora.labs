@@ -273,6 +273,7 @@ function go(v) {
   panel = "";
   room = 0;
   zoom = 1;
+  panX = panY = 0;
   question = "";
   hits = [];
   tv = null;
@@ -295,6 +296,7 @@ function view(a, n = 0) {
   room = a === "room" ? n : 0;
   if (a === "staff") nurse = n;
   zoom = 1;
+  panX = panY = 0;
   render();
 }
 function askBar() {
@@ -315,9 +317,11 @@ function askBar() {
     '<form onsubmit="event.preventDefault();ask(this.q.value)">' +
     icon("activity") +
     '<input name="q" autocomplete="off" aria-label="Ask Rensora" value="' +
-    esc(question) +
+    (chatting() ? "" : esc(question)) +
     '" placeholder="' +
-    (page === "Simulate"
+    (chatting()
+      ? "Ask a follow-up…"
+      : page === "Simulate"
       ? "Ask another what-if…"
       : room
         ? "Ask about " + roomName(room) + "…"
@@ -373,9 +377,10 @@ function map(content, r = false) {
   return (
     '<div class="map ' +
     (r ? "room" : "") +
-    '" style="transform:scale(' +
+    '" style="transform:translate(' + panX + "px," + panY + "px) scale(" +
     zoom +
-    ')">' +
+    ");--iz:" + Math.max(1 / zoom, 0.55) +
+    '">' +
     content +
     "</div>"
   );
@@ -850,10 +855,11 @@ function sidebar() {
   if (panel === "answer")
     return (
       back("Ask Rensora") +
-      p("5 West · As of " + clock(shift)) +
+      '<div class="chat"><div class="you">' + esc(question) + '</div><div class="rensora"><small>5 West · as of ' + clock(shift) + "</small>" +
       answer +
-      b("Ask another question", "$('input[name=q]').focus()", "link")
+      '</div></div><div class="chatask">' + askBar() + "</div>"
     );
+  if (panel === "sources") return sourcesPanel();
   if (panel === "move")
     return (
       back("Staffing proposal") +
@@ -1128,6 +1134,7 @@ function compare() {
   room = 0;
   question = "";
   zoom = 1;
+  panX = panY = 0;
   render();
 }
 function simulation(m) {
@@ -2176,8 +2183,8 @@ function render() {
     ? todoView()
     : ["Simulate", "Predict"].includes(page)
     ? simulationUI()
-    : '<div class="layout' + (onFloor() && !sideOpen() ? " full" : "") + (onFloor() && !room ? " floorview" : "") + '"><div class="canvas"><div class="asktop">' +
-      askBar() +
+    : '<div class="layout' + (onFloor() && !sideOpen() ? " full" : "") + (onFloor() && !room ? " floorview" : "") + (chatting() ? " chatleft" : "") + (panX || panY || zoom !== 1 ? " moved" : "") + '"><div class="canvas"><div class="asktop">' +
+      (chatting() ? "" : askBar()) +
       '</div><div class="tools">' +
       (onFloor() && !room && panel !== "draft" ? hero() : group(
         (room ? b(icon("arrow-left"), "go('Floor')", "bare") : "") +
@@ -2217,7 +2224,7 @@ function render() {
         : '<div class="zoom">' +
           b(icon("plus"), "zoom=Math.min(1.6,zoom+.2);render()") +
           b(icon("minus"), "zoom=Math.max(.6,zoom-.2);render()") +
-          b(icon("maximize"), "zoom=1;render()") +
+          b(icon("maximize"), "zoom=1;panX=panY=0;render()") +
           "</div>") +
       (onFloor() ? feedStrip() : "") +
       "</div></div>" +
@@ -2509,11 +2516,53 @@ const onFloor = () => page === "Floor",
     ["mic", "Audio"],
   ];
 function feedStrip() {
+  let on = allFeeds();
   return (
-    '<div class="sources" aria-label="Data sources" title="' + feeds.map((f) => f[1]).join(", ") + ' (simulated feeds)">' +
-    '<span><i class="dot"></i>' + feeds.length + " sources live</span></div>"
+    '<button class="sources" aria-label="Data sources: ' + on.map((f) => f[1]).join(", ") + '" onclick="panel=panel===\'sources\'?\'\':\'sources\';render()">' +
+    '<i class="dot"></i>' + on.length + " sources live</button>"
   );
 }
+// Sources that feed the floor picture. The five built-ins are simulated; extra ones are a demo (stored in this browser).
+const moreFeeds = [
+    ["bell-ring", "Nurse call", "Call lights and bed-exit alarms"],
+    ["radio", "Badge location", "Where staff are, from RTLS badges"],
+    ["bed", "Bed sensors", "Occupancy, rails and weight"],
+    ["pill", "Med cabinet", "Pulls and overrides from the dispensing cabinet"],
+    ["watch", "Wearables", "Continuous vitals from patch monitors"],
+    ["calendar-clock", "Staffing schedule", "Who is on, breaks and floats"],
+  ],
+  feedNotes = {
+    "Room cams": "Who enters each room and when",
+    "Hallway cams": "Staff and equipment moving between rooms",
+    Inventory: "Pumps, monitors and carts by location",
+    EHR: "Orders, tasks, vitals and notes",
+    Audio: "Call bells and spoken requests at the station",
+  };
+let addedFeeds = JSON.parse(localStorage.getItem("rensora-sources") || "[]");
+const allFeeds = () => feeds.concat(moreFeeds.filter((f) => addedFeeds.includes(f[1]))),
+  saveFeeds = () => localStorage.setItem("rensora-sources", JSON.stringify(addedFeeds));
+function addFeed(name) {
+  addedFeeds = addedFeeds.includes(name) ? addedFeeds.filter((n) => n !== name) : [...addedFeeds, name];
+  saveFeeds();
+  render();
+  toast(addedFeeds.includes(name) ? name + " added. Its events now show on the floor (demo)." : name + " removed.");
+}
+function sourcesPanel() {
+  let row = ([ic, name, note], extra) =>
+    '<li class="src">' + icon(ic) + "<div><b>" + name + "</b><small>" + (note || feedNotes[name] || "") + "</small></div>" +
+    (extra
+      ? b(addedFeeds.includes(name) ? "Remove" : "Add", "addFeed('" + name + "')", addedFeeds.includes(name) ? "bare" : "")
+      : '<span class="live-dot" title="Live (simulated)"></span>') + "</li>";
+  let off = moreFeeds.filter((f) => !addedFeeds.includes(f[1]));
+  return (
+    back("Sources") +
+    p("Everything you see on the floor is built from these feeds. All are simulated in this demo.") +
+    '<ul class="srcs">' + feeds.map((f) => row(f, false)).join("") +
+    moreFeeds.filter((f) => addedFeeds.includes(f[1])).map((f) => row(f, true)).join("") + "</ul>" +
+    (off.length ? sub("Add a source") + '<ul class="srcs">' + off.map((f) => row(f, true)).join("") + "</ul>" : "")
+  );
+}
+const chatting = () => onFloor() && !room && panel === "answer";
 // The one sentence at the top of the floor: how is my floor right now?
 function hero() {
   let n = attentionList().length,
@@ -2533,7 +2582,7 @@ function hero() {
     line = line.replace("<em>", '<em class="calm">');
   return (
     '<div class="hero"><div class="eyebrow">' + (tv == null ? '<i class="pulse"></i>' : "") +
-    "5 West · Med-Surg · " + when + "</div><h1>" + line + '</h1><p class="sub">' +
+    "5 West · Med-Surg · " + when + '</div><p class="sub">' +
     filled + " of " + rooms.length + " beds full · " + on + " nurses on</p></div>"
   );
 }
@@ -2727,3 +2776,64 @@ function tick() {
     }
   });
 }
+
+// ---- Look around the floor: drag to move it, scroll or pinch to zoom, double-click to reset ----
+let panX = 0,
+  panY = 0,
+  drag = null;
+const ZMIN = 0.6,
+  ZMAX = 3;
+function placeMap() {
+  let m = document.querySelector(".stage .map");
+  if (m) { m.style.transform = "translate(" + panX + "px," + panY + "px) scale(" + zoom + ")"; m.style.setProperty("--iz", Math.max(1 / zoom, 0.55)); }
+  document.querySelector(".layout")?.classList.toggle("moved", !!(panX || panY || zoom !== 1));
+}
+document.addEventListener("pointerdown", (e) => {
+  let st = e.target.closest(".stage");
+  if (!st || e.button !== 0 || e.target.closest("button, a, input")) return;
+  drag = { x: e.clientX, y: e.clientY, px: panX, py: panY, moved: false, id: e.pointerId };
+});
+document.addEventListener("pointermove", (e) => {
+  if (!drag || e.pointerId !== drag.id) return;
+  let dx = e.clientX - drag.x,
+    dy = e.clientY - drag.y;
+  if (!drag.moved && Math.hypot(dx, dy) < 4) return;
+  drag.moved = true;
+  document.body.classList.add("panning");
+  panX = drag.px + dx;
+  panY = drag.py + dy;
+  placeMap();
+});
+document.addEventListener("pointerup", () => {
+  if (drag && drag.moved) setTimeout(() => document.body.classList.remove("panning"), 0);
+  drag = null;
+});
+// a drag shouldn't also count as a click on a room or a person
+document.addEventListener("click", (e) => { if (document.body.classList.contains("panning")) { e.stopPropagation(); e.preventDefault(); } }, true);
+document.addEventListener(
+  "wheel",
+  (e) => {
+    let st = e.target.closest(".stage, .canvas");
+    if (!st || !document.querySelector(".stage .map") || e.target.closest("aside, form, .tools, .bottom")) return;
+    e.preventDefault();
+    let m = document.querySelector(".stage .map"),
+      r = m.getBoundingClientRect(),
+      cx = e.clientX - (r.left + r.width / 2),
+      cy = e.clientY - (r.top + r.height / 2),
+      z = Math.min(ZMAX, Math.max(ZMIN, zoom * Math.exp(-e.deltaY * 0.0015))),
+      k = z / zoom;
+    // keep the point under the cursor still while zooming
+    panX -= cx * (k - 1);
+    panY -= cy * (k - 1);
+    zoom = z;
+    placeMap();
+  },
+  { passive: false },
+);
+document.addEventListener("dblclick", (e) => {
+  if (!e.target.closest(".stage") || e.target.closest("button")) return;
+  zoom = 1;
+  panX = panY = 0;
+  let m = document.querySelector(".stage .map");
+  if (m) { m.style.transition = "transform var(--slow) var(--ease)"; placeMap(); setTimeout(() => (m.style.transition = ""), 400); }
+});
