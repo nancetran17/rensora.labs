@@ -158,16 +158,86 @@ export function simulate({ scenario = 'night', seed = 1 } = {}) {
     push({ t, type: 'admit', patientId: id, bedId: null, payload: { patient: { id, bedId: null, alias: pick(ALIASES), age: 25 + Math.floor(rand() * 65), acuity: 2 + Math.floor(rand() * 3), diagnosis: pick(DIAGNOSES), vitals: baselineVitals(rand), status: 'admitted' } } });
   }
 
+  scheduleFallRisk({ raw, patients, cfg, scenario, seed });
+
   // ---- order and apply to ground truth
   raw.sort((a, b) => a.t - b.t || a.type.localeCompare(b.type));
   const events = [];
   for (const e of raw) {
+    if (e.type === 'fall_risk') {
+      // only score patients who are actually in a bed right now (skips held admits and discharged patients)
+      const p = state.patients.find((x) => x.id === e.patientId);
+      if (!p || !p.bedId || p.status === 'discharged') continue;
+      e.bedId = p.bedId;
+    }
     applyTruth(state, e);
     if (e.type === 'admit' && !e.bedId) continue; // no clean bed available, admit is held
     events.push({ id: `E-${events.length + 1}`, t: e.t, type: e.type, bedId: e.bedId ?? null, patientId: e.patientId ?? null, nurseId: e.nurseId ?? null, payload: stripUndefined(e.payload) });
   }
   state.t = cfg.minutes;
   return { floor, events, truth: { deteriorations, artifacts, final: state } };
+}
+
+// ---- fall risk (Morse Fall Scale style, 0-125)
+// Factors: history of falling 0/25, secondary diagnosis 0/15, ambulatory aid 0/15/30,
+// IV / saline lock 0/20, gait 0/10/20, mental status 0/15. Level: <25 low, 25-44 moderate, >=45 high.
+// Uses its own random stream so adding fall risk doesn't reshuffle the rest of the shift.
+const SEDATING_MEDS = new Set(['PRN analgesic']);
+const fallLevel = (score) => (score >= 45 ? 'high' : score >= 25 ? 'moderate' : 'low');
+const fallScore = (f) => f.history + f.secondaryDx + f.ambulatoryAid + f.ivAccess + f.gait + f.mentalStatus;
+
+function baseFallFactors(p, rand) {
+  const old = Math.max(0, Math.min(1, (p.age - 25) / 65)); // 0 at 25, 1 at 90
+  const ac = (p.acuity - 1) / 4; // 0 at acuity 1, 1 at acuity 5
+  const aid = rand();
+  const gait = rand();
+  return {
+    history: rand() < 0.08 + 0.3 * old + 0.1 * ac ? 25 : 0,
+    secondaryDx: rand() < 0.35 + 0.2 * old + 0.35 * ac ? 15 : 0,
+    ambulatoryAid: aid < 0.03 + 0.12 * old + 0.05 * ac ? 30 : aid < 0.12 + 0.4 * old + 0.1 * ac ? 15 : 0,
+    ivAccess: rand() < 0.5 + 0.45 * ac ? 20 : 0,
+    gait: gait < 0.04 + 0.2 * old + 0.15 * ac ? 20 : gait < 0.2 + 0.35 * old + 0.2 * ac ? 10 : 0,
+    mentalStatus: rand() < 0.02 + 0.15 * old + 0.05 * ac ? 15 : 0,
+  };
+}
+
+function scheduleFallRisk({ raw, patients, cfg, scenario, seed }) {
+  const rand = rng((seed ^ 0x5f3759df) >>> 0);
+  const admits = raw.filter((e) => e.type === 'admit').map((e) => ({ p: e.payload.patient, t: e.t }));
+  const everyone = [...patients.map((p) => ({ p, t: 0 })), ...admits];
+  const factors = {};
+  const changes = []; // { t, patientId, reason, patch }
+
+  for (const { p, t } of everyone) {
+    factors[p.id] = baseFallFactors(p, rand);
+    changes.push({ t, patientId: p.id, reason: t === 0 ? 'shift_start' : 'admit', patch: {} });
+    // confusion overnight (sundowning / delirium): older, sicker patients are likelier to get confused
+    if (scenario === 'night') {
+      const old = Math.max(0, Math.min(1, (p.age - 25) / 65));
+      const at = 120 + Math.floor(rand() * 360);
+      if (at > t && rand() < 0.04 + 0.3 * old + 0.05 * (p.acuity - 1)) changes.push({ t: at, patientId: p.id, reason: 'confusion_at_night', patch: { mentalStatus: 15 } });
+    }
+  }
+  for (const e of raw) {
+    if (e.type === 'med_due' && SEDATING_MEDS.has(e.payload.med)) {
+      // sedation peaks ~30 min after the dose and makes walking unsteady
+      changes.push({ t: Math.min(cfg.minutes - 1, e.t + 30), patientId: e.patientId, reason: 'sedating_med', patch: { gait: 20 } });
+    } else if (e.type === 'call_light' && e.payload.reason === 'bathroom') {
+      // needs help getting to the bathroom: weak gait, toileting urgency
+      changes.push({ t: e.t, patientId: e.patientId, reason: 'bathroom_help', patch: { gait: 10 } });
+    }
+  }
+
+  changes.sort((a, b) => a.t - b.t);
+  for (const c of changes) {
+    const f = factors[c.patientId];
+    if (!f) continue;
+    const before = fallScore(f);
+    for (const [k, v] of Object.entries(c.patch)) f[k] = Math.max(f[k], v);
+    const score = fallScore(f);
+    if (Object.keys(c.patch).length && score <= before) continue; // only re-score when risk actually rises
+    raw.push({ t: c.t, type: 'fall_risk', patientId: c.patientId, bedId: null, payload: { score, level: fallLevel(score), reason: c.reason, factors: { ...f } } });
+  }
 }
 
 function stripUndefined(o) {
