@@ -48,12 +48,13 @@ if (tar) {
 const save = (name, data) => { writeFileSync(`${out}/${name}`, JSON.stringify(data)); return `${out}/${name}`; };
 const issues = save('issues.json', await get('/issues?labels=feedback&state=open&per_page=100', []));
 const pulls = save('pulls.json', await get('/pulls?state=open&per_page=100', []));
+const merged = save('merged.json', await get('/pulls?state=closed&sort=updated&direction=desc&per_page=60', []));
 const tickets = save('tickets.json', await get('/issues?labels=ticket&state=all&sort=updated&per_page=100', []));
 
 const node = (args) => execFileSync(process.execPath, args, { stdio: 'inherit' });
 try { node(['factory/assemble.mjs', '--scenario', 'night', '--seed', '1']); } catch { console.warn('assemble failed; the control room shows it'); }
 node(['factory/dashboard.mjs', '--rows', rows, '--out', site, '--no-score',
-  '--issues', issues, '--pulls', pulls, '--tickets', tickets, ...(existsSync('dist/run.json') ? ['--assembly', 'dist/run.json'] : [])]);
+  '--issues', issues, '--pulls', pulls, '--merged', merged, '--tickets', tickets, ...(existsSync('dist/run.json') ? ['--assembly', 'dist/run.json'] : [])]);
 if (existsSync('dist/index.html')) { mkdirSync(`${site}/floor`, { recursive: true }); cpSync('dist/index.html', `${site}/floor/index.html`); }
 cpSync('components/ui/prototype', `${site}/prototype`, { recursive: true });
 console.log(`control room for ${repo} -> ${site}/`);

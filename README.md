@@ -113,6 +113,21 @@ into staging automatically.
 that department in `.github/CODEOWNERS` and as `dri` in `factory/components.json`. The control panel shows each
 department's owner, and GitHub asks them to review changes to their folder.
 
+## Seeing a change before you approve it
+
+- **See it** on a review card opens the agent's version of the app inside the control panel. Switch to **Side by side**
+  or **Wipe** (drag the slider) to compare it with what's on staging now, or **Screenshots** for still pictures.
+  Pick desktop, tablet or phone width.
+- **Screenshots:** after every Vercel deploy of the app, `.github/workflows/shots.yml` photographs the screens listed
+  under `screens` in `factory/components.json` and stores them on the `factory-data` branch (`shots/pr-<n>/`,
+  `shots/staging/`, `shots/production/`). Review cards show them as thumbnails and the PR gets a before/after comment.
+- **What changed:** agents end their note with a plain-English `What changed:` line; review cards lead with it and the
+  **Change log** lists every approved change per department, marked On staging or Live.
+- **Staging & production** tab: the whole running app, with what's waiting to be published beside it.
+- Vercel keeps previews private by default, so frames show a fallback with an Open-in-new-tab link. To see them inside
+  the panel, turn off Vercel Authentication for the app project (Settings → Deployment Protection). To keep it on and
+  still get screenshots, add a Protection Bypass for Automation secret as the GitHub secret `VERCEL_AUTOMATION_BYPASS_SECRET`.
+
 ## Hosting on Vercel
 
 Two Vercel projects, both imported from this repo. GitHub still runs the agents, tickets and reviews.
@@ -133,8 +148,8 @@ it up on the next merge.
   if the repo goes private.
 - Make a deploy hook in that project (Settings → Git → Deploy Hooks, branch `main`) and save it as the GitHub secret
   `VERCEL_DEPLOY_HOOK`. The Scoreboard workflow pings it so the control room rebuilds when tickets change.
-- The review queue's **Preview** button uses each PR's `rensora-app` preview deployment (any project whose name
-  contains "control" or "developer" is skipped).
+- The review queue's **Preview** and **See it** use each PR's preview of the app project, read from Vercel's PR
+  comment (any project whose name contains "control" or "developer" is skipped).
 - GitHub Pages keeps working as a backup until you turn it off.
 
 ## One-time setup (repo admin)
