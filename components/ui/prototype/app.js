@@ -321,7 +321,7 @@ function askBar() {
       ? "Ask another what-if…"
       : room
         ? "Ask about " + roomName(room) + "…"
-        : "Ask about this floor…") +
+        : "Ask the floor anything…") +
     '"><button aria-label="Ask">' +
     icon("arrow-right") +
     '</button><div id="suggest">' +
@@ -1622,7 +1622,7 @@ function simulationUI() {
   if (page === "Predict")
     return (
       '<div class="layout pred"><div class="canvas"><div class="tools">' +
-      group("<h1>5 West / Med–Surg</h1>" + tag("Forecast")) +
+      group("<h1>5 West / Med-Surg</h1>" + tag("Forecast")) +
       '</div><div class="stage">' +
       projected(0) +
       "</div></div><aside>" +
@@ -1630,10 +1630,10 @@ function simulationUI() {
       p("Night shift · Current staffing") +
       sub("3 ED arrivals at 11 PM") +
       p(
-        "Explore how the admissions queue changes with an additional nurse at Station C.",
+        "See how the admissions queue moves with one more nurse at Station C.",
       ) +
       metrics(0) +
-      b("Compare plans →", "page='Simulate';render()", "green wide") +
+      b("Compare plans", "page='Simulate';render()", "green wide") +
       "</aside></div>" +
       timeline()
     );
@@ -2039,7 +2039,7 @@ function profilePanel() {
     "Profile",
     '<div class="me"><span class="avatar">' +
       (profile ? profile.persona.split(" ").map((w) => w[0]).join("") : "NK") +
-      "</span><span><b>" + who + "</b><small>5 West · Med–Surg</small></span>" +
+      "</span><span><b>" + who + "</b><small>5 West · Med-Surg</small></span>" +
       b(icon("settings-2") + "Change setup", "startSetup()", "bare") +
       "</div>" +
       sub("Connections") +
@@ -2127,7 +2127,7 @@ const theme = (() => {
 if (theme) document.body.dataset.theme = theme;
 const brand = () =>
   theme
-    ? '<div class="brand" title="連空 · Connected Sky"><span class="mark">連空</span><span class="word">Rensora</span></div>'
+    ? '<div class="brand" title="Rensora Labs · Connected Sky"><img class="enso" src="brand/rensora-mark.svg" alt="" /><span class="word">Rensora</span></div>'
     : '<div class="brand"><span class="logo">' + icon("activity") + "</span>Rensora Labs</div>";
 function render() {
   dialog.close();
@@ -2186,7 +2186,7 @@ function render() {
       group(
         (room ? b(icon("arrow-left"), "go('Floor')", "bare") : "") +
           "<h1>5 West / " +
-          (room ? roomName(room) : "Med–Surg") +
+          (room ? roomName(room) : "Med-Surg") +
           "</h1>" +
           (onFloor()
             ? liveBadge()
@@ -2437,9 +2437,9 @@ function todoView() {
 function todoHiddenNote() {
   let off = [...new Set((todoList || []).filter((t) => t.assigneeId === "n" + todoNurse && !chOn(t.channel || "floor")).map((t) => t.channel))];
   return off.length
-    ? '<div class="hidden-note">' + icon("unplug") + "<span>Items from " +
+    ? '<div class="hidden-note">' + icon("unplug") + "<span>" +
         off.map((c) => (todoIcons[c] || todoIcons.floor)[1]).join(", ") +
-        " are hidden because no source is connected.</span>" + b("Connect sources", "profilePanel()") + "</div>"
+        " items appear once a source is connected.</span>" + b("Connect sources", "profilePanel()") + "</div>"
     : "";
 }
 
