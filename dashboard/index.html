@@ -282,6 +282,7 @@
 <dialog id="c-dialog">
   <form method="dialog" id="c-form">
     <h2 style="margin-top:0">Connect GitHub</h2>
+    <div class="banner" id="c-why" style="margin:0 0 10px" hidden></div>
     <div class="sub">Lets this page create tickets, send follow-ups, and approve or discard work for you. The key stays in this browser and only talks to GitHub.</div>
     <ol class="sub" style="padding-left:18px;margin:10px 0">
       <li><a id="c-make" target="_blank" rel="noopener">Make a key on GitHub</a> (fine-grained token).</li>
@@ -291,7 +292,7 @@
     </ol>
     <label for="c-token">Token</label>
     <input id="c-token" type="password" autocomplete="off" placeholder="github_pat_…">
-    <label class="toggle" style="margin:10px 0 0"><input type="checkbox" id="c-remember"> Remember on this computer (otherwise it's forgotten when you close the tab)</label>
+    <label class="toggle" style="margin:10px 0 0"><input type="checkbox" id="c-remember"> Remember on this computer (untick on a shared computer: then it's forgotten when you close the tab)</label>
     <div class="row" style="justify-content:space-between;margin-top:14px">
       <button value="cancel" id="c-forget" class="ghost">Disconnect</button>
       <span class="row"><button value="cancel">Cancel</button><button class="primary" id="c-save" value="save">Connect</button></span>
@@ -560,6 +561,8 @@ async function api(path, { method = 'GET', body } = {}) {
   if (!res.ok) {
     let msg = res.statusText;
     try { msg = (await res.json()).message || msg; } catch {}
+    if (res.status === 401 && auth.token) { auth.set(''); auth.login = null; showConn(); throw new Error('Your GitHub key was rejected (expired or mistyped). Click Connect GitHub and paste a new one'); }
+    if (res.status === 403 || (res.status === 404 && auth.token && method !== 'GET')) throw new Error(`GitHub refused (${res.status}: ${msg}). The key needs Contents, Issues and Pull requests set to Read and write for this repo`);
     throw new Error(`GitHub said ${res.status}: ${msg}`);
   }
   return res.status === 204 ? null : res.json();
@@ -707,11 +710,12 @@ async function loadConvo(t) {
 }
 
 // ---------- actions (need a connected GitHub key; otherwise fall back to GitHub pages)
-function needKey(fallbackUrl) {
+// Actions need a GitHub key. Without one, ask for it (new tickets can also fall back to GitHub's form).
+function needKey(fallbackUrl, why = 'to do this from here') {
   if (DATA.sample) { toast('Sample data: nothing was sent. On the live page this goes to GitHub.'); return true; }
   if (auth.token) return false;
   if (fallbackUrl) { window.open(fallbackUrl, '_blank', 'noopener'); toast('Opened GitHub. Connect GitHub here to do this in one click.'); }
-  else openConnect();
+  else openConnect(`This browser isn't connected yet. Connect GitHub ${why}.`);
   return true;
 }
 async function createTicket(dept, agent, text, followUpOf) {
@@ -731,7 +735,7 @@ async function createTicket(dept, agent, text, followUpOf) {
   } catch (e) { toast(e.message, 8000); return false; }
 }
 async function sendFollowUp(t, text) {
-  if (needKey(t.html_url)) return;
+  if (needKey(null, 'to send prompts')) return;
   const btn = document.getElementById('d-send'); btn.disabled = true;
   try {
     await api(repoApi(`/issues/${t.number}/comments`), { method: 'POST', body: { body: text } });
@@ -753,7 +757,7 @@ function confirmTwice(btn, label) {
 }
 async function approve(btn) {
   const p = PULLS.find((x) => x.number === +btn.dataset.pr);
-  if (!p || needKey(p.html_url)) return;
+  if (!p || needKey(null, 'to approve')) return;
   if (!confirmTwice(btn, 'Click again to merge')) return;
   btn.disabled = true;
   try {
@@ -766,11 +770,11 @@ async function approve(btn) {
     toast(staged ? `Approved. #${p.number} is on staging in a few minutes. Publish when you're happy.` : `Approved. #${p.number} is merged and goes live on the next build (a few minutes).`);
     renderWork(); if (drawer.open && t) openDrawer(t.number);
     setTimeout(refresh, 5000);
-  } catch (e) { btn.disabled = false; toast(`${e.message}. If checks are still running, try again in a minute.`, 9000); }
+  } catch (e) { btn.disabled = false; toast(/\b(405|409)\b/.test(e.message) ? `${e.message}. If checks are still running, try again in a minute.` : `${e.message}.`, 9000); }
 }
 async function discard(btn) {
   const p = PULLS.find((x) => x.number === +btn.dataset.pr);
-  if (!p || needKey(p.html_url)) return;
+  if (!p || needKey(null, 'to discard')) return;
   if (!confirmTwice(btn, 'Click again to discard')) return;
   btn.disabled = true;
   try {
@@ -822,8 +826,13 @@ document.getElementById('c-repo').textContent = DATA.repo || '';
 document.getElementById('c-make').href = `https://github.com/settings/personal-access-tokens/new?${new URLSearchParams({
   name: 'Rensora control room', description: 'Create tickets, send follow-ups, approve agent work from the control room.',
   target_name: owner, expires_in: '90', contents: 'write', issues: 'write', pull_requests: 'write', deployments: 'read' })}`;
-function openConnect() { document.getElementById('c-token').value = ''; document.getElementById('c-remember').checked = !!localStorage.getItem(tokenKey); cdlg.showModal(); }
-document.getElementById('connect').onclick = openConnect;
+function openConnect(why) {
+  const w = document.getElementById('c-why'); w.hidden = !why; w.textContent = why || '';
+  document.getElementById('c-token').value = '';
+  document.getElementById('c-remember').checked = !sessionStorage.getItem(tokenKey); // remembered unless you chose this-tab-only
+  cdlg.showModal();
+}
+document.getElementById('connect').onclick = () => openConnect();
 document.getElementById('c-forget').onclick = () => { auth.set(''); auth.login = null; showConn(); toast('Disconnected. The key was removed from this browser.'); };
 document.getElementById('c-form').addEventListener('submit', async (e) => {
   if (e.submitter?.value !== 'save') return;
@@ -834,7 +843,7 @@ document.getElementById('c-form').addEventListener('submit', async (e) => {
   try {
     const r = await api(repoApi(''));
     if (!r.permissions?.push) throw new Error("That key can't write to this repo. Check repository access and permissions.");
-    cdlg.close(); await whoami(); toast(`Connected as @${auth.login}.`); refresh();
+    cdlg.close(); await whoami(); toast(`Connected as @${auth.login}. You can approve, send back and publish from here now.`); refresh();
   } catch (err) { auth.set(''); toast(err.message, 9000); }
 });
 async function whoami() { if (!auth.token || DATA.sample) return; try { auth.login = (await api('/user')).login; } catch { auth.login = null; } showConn(); }
@@ -843,6 +852,7 @@ function showConn() {
   document.getElementById('conn').classList.toggle('live', live);
   document.getElementById('conn-t').textContent = DATA.sample ? 'sample data' : live ? `@${auth.login || '…'} · live${lastSync ? ' · synced ' + new Date(lastSync).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : ''}` : 'read-only snapshot';
   document.getElementById('connect').textContent = live ? 'GitHub key' : 'Connect GitHub';
+  document.getElementById('connect').classList.toggle('primary', !live && !DATA.sample);
 }
 
 // ---------- live refresh (every 20s with a key; every 3 min without, to stay under GitHub's anonymous limit)
@@ -890,7 +900,7 @@ function renderRelease() {
     </div>`;
 }
 async function publish(btn) {
-  if (needKey(`${repoUrl}/compare/main...staging`)) return;
+  if (needKey(null, 'to publish')) return;
   if (!confirmTwice(btn, 'Click again to publish')) return;
   btn.disabled = true;
   try {
@@ -900,7 +910,7 @@ async function publish(btn) {
     await api(repoApi(`/pulls/${pr.number}/merge`), { method: 'PUT', body: { merge_method: 'merge', commit_title: `Publish to production (#${pr.number})` } });
     toast('Published. rensoralabs.com updates in a few minutes, and the shipped tickets close as Live.', 8000);
     setTimeout(refresh, 6000);
-  } catch (e) { btn.disabled = false; toast(`${e.message}. If checks are still running, try again in a minute.`, 9000); }
+  } catch (e) { btn.disabled = false; toast(/\b(405|409)\b/.test(e.message) ? `${e.message}. If checks are still running, try again in a minute.` : `${e.message}.`, 9000); }
 }
 
 function renderWork() { renderRelease(); renderReview(); renderDepts(); needs(); }
