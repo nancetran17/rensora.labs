@@ -2,31 +2,46 @@
 // Contract: createTwin(floor) -> { apply(event), snapshot() -> floor }
 //   floor/snapshot follow floor.schema.json, events follow event.schema.json.
 // The twin must never invent state: everything it knows comes from events.
+//
+// Extra methods (ticket #20: rewind + fast lookup). Everything returned is a copy.
+//   snapshotAt(t)     -> floor as it was at minute t: the starting floor plus every event applied so
+//                        far with e.t <= t (in arrival order). t is clamped to [start minute, now].
+//                        Cost: a replay of the event log, so ~1 µs per logged event.
+//   find(id)          -> { kind: 'bed' | 'patient' | 'nurse', item } or null. O(1). Ids are
+//                        disjoint by pattern (5W-.., P-..., N-..), e.g. find('P-006'), find('5W-12').
+//   bed(id), patient(id), nurse(id) -> that record or null. O(1).
+//   nurseForBed(bedId) -> the nurse assigned to that bed, or null. O(1). "Who has 5W-12?"
 
 const clone = (x) => structuredClone(x);
 
-export function createTwin(initialFloor) {
+// The state machine. Kept separate so snapshotAt can replay into a scratch copy.
+function createState(initialFloor) {
   const s = clone(initialFloor);
-  const bed = (id) => s.beds.find((b) => b.id === id);
-  const pat = (id) => s.patients.find((p) => p.id === id);
+  const beds = new Map(s.beds.map((b) => [b.id, b]));
+  const patients = new Map();
+  for (const p of s.patients) if (!patients.has(p.id)) patients.set(p.id, p);
+  const nurses = new Map(s.nurses.map((n) => [n.id, n]));
+  const nurseByBed = new Map();
+  for (const n of s.nurses) for (const b of n.assignedBedIds) nurseByBed.set(b, n);
+  // NOTE: when nurse_assign gets handled, keep nurseByBed in sync with assignedBedIds.
 
-  function apply(e) {
+  function step(e) {
     s.t = Math.max(s.t, e.t);
     switch (e.type) {
       case 'vitals': {
-        const p = pat(e.patientId);
+        const p = patients.get(e.patientId);
         if (p) p.vitals = { ...e.payload.vitals };
         break;
       }
       case 'discharge_order': {
-        const p = pat(e.patientId);
+        const p = patients.get(e.patientId);
         if (p) p.status = 'discharge_pending';
         break;
       }
       case 'discharge': {
-        const p = pat(e.patientId);
+        const p = patients.get(e.patientId);
         if (p) { p.status = 'discharged'; p.bedId = null; }
-        const b = bed(e.bedId);
+        const b = beds.get(e.bedId);
         if (b) { b.status = 'dirty'; b.patientId = null; }
         break;
       }
@@ -34,7 +49,8 @@ export function createTwin(initialFloor) {
         const p = clone(e.payload.patient);
         p.bedId = e.bedId;
         s.patients.push(p);
-        const b = bed(e.bedId);
+        if (!patients.has(p.id)) patients.set(p.id, p);
+        const b = beds.get(e.bedId);
         if (b) { b.status = 'occupied'; b.patientId = p.id; }
         break;
       }
@@ -61,5 +77,42 @@ export function createTwin(initialFloor) {
     }
   }
 
-  return { apply, snapshot: () => clone(s) };
+  return { s, step, beds, patients, nurses, nurseByBed };
+}
+
+export function createTwin(initialFloor) {
+  const start = clone(initialFloor);
+  const st = createState(start);
+  const log = [];
+
+  function apply(e) {
+    log.push(clone(e)); // own copy, so later caller edits can't rewrite history
+    st.step(e);
+  }
+
+  function snapshotAt(t) {
+    const at = Math.min(Math.max(Number(t) || 0, start.t), st.s.t);
+    const past = createState(start);
+    for (const e of log) if (e.t <= at) past.step(e);
+    past.s.t = at;
+    return clone(past.s);
+  }
+
+  const copyOrNull = (x) => (x ? clone(x) : null);
+  const bed = (id) => copyOrNull(st.beds.get(id));
+  const patient = (id) => copyOrNull(st.patients.get(id));
+  const nurse = (id) => copyOrNull(st.nurses.get(id));
+  const nurseForBed = (bedId) => copyOrNull(st.nurseByBed.get(bedId));
+
+  function find(id) {
+    let item = st.beds.get(id);
+    if (item) return { kind: 'bed', item: clone(item) };
+    item = st.patients.get(id);
+    if (item) return { kind: 'patient', item: clone(item) };
+    item = st.nurses.get(id);
+    if (item) return { kind: 'nurse', item: clone(item) };
+    return null;
+  }
+
+  return { apply, snapshot: () => clone(st.s), snapshotAt, find, bed, patient, nurse, nurseForBed };
 }
