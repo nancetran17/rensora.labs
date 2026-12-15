@@ -1,23 +1,21 @@
-/* V2 rebrand directions: "Connected Sky" (連空). Pick with ?theme=sand|plan|sora */
-@font-face { font-family: Renso; src: url(renso.woff2); font-weight: 300; }
+/* Connected Sky (raked sand) component layer. All values come from tokens.css. */
 body[data-theme] {
   background: var(--bg); color: var(--ink);
-  --g: var(--accent); --l: var(--line); --m: var(--muted); --r: var(--alert);
 }
-body[data-theme] .mark { font: 300 21px Renso, "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif JP", serif; letter-spacing: 2px; color: var(--ink); }
-body[data-theme] .brand { font-size: 15px; font-weight: 400; letter-spacing: 3.5px; text-transform: uppercase; gap: 14px; }
+body[data-theme] .mark { font: 300 var(--t-lg) Renso, "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif JP", serif; letter-spacing: var(--track-caps); color: var(--ink); }
+body[data-theme] .brand { font-size: var(--t-md); font-weight: 400; letter-spacing: var(--track-caps); text-transform: uppercase; gap: var(--s3); }
 body[data-theme] .brand .word { color: var(--ink); }
 body[data-theme] .brand .enso { width: 34px; height: 34px; display: block; }
 @media (max-width: 1050px) { body[data-theme] .brand .enso { width: 28px; height: 28px; } }
 body[data-theme] header { background: var(--bg); border-color: var(--line); height: 64px; }
-body[data-theme] nav button { font-weight: 450; letter-spacing: .2px; }
+body[data-theme] nav button { font-weight: 400; }
 body[data-theme] nav .on { color: var(--ink); border-bottom-width: 1px; }
 body[data-theme] .canvas, body[data-theme] aside, body[data-theme] main { background: var(--bg); }
 body[data-theme] button, body[data-theme] select, body[data-theme] form, body[data-theme] #suggest,
 body[data-theme] #suggest button, body[data-theme] .card { background: var(--paper); border-color: var(--line); }
 body[data-theme] button:hover, body[data-theme] select:hover, body[data-theme] #suggest button:hover { background: var(--soft); border-color: var(--muted); }
-body[data-theme] form { border-radius: 999px; box-shadow: var(--lift); }
-body[data-theme] form button, body[data-theme] .logo { background: var(--ink); color: var(--paper); border-radius: 50%; }
+body[data-theme] form { border-radius: var(--r-full); box-shadow: var(--lift); }
+body[data-theme] form button, body[data-theme] .logo { background: var(--ink); color: var(--paper); border-radius: var(--r-full); }
 body[data-theme] .avatar { background: var(--soft); color: var(--ink); }
 body[data-theme] .tabs .on, body[data-theme] .tag, body[data-theme] .count, body[data-theme] .pri,
 body[data-theme] .pri.routine, body[data-theme] .note, body[data-theme] .live-badge.replay { background: var(--soft); color: var(--ink); }
@@ -33,44 +31,14 @@ body[data-theme] .spot.ok, body[data-theme] .spot.ask { background: var(--calm-s
 body[data-theme] .spot.ok.faint { background: transparent; border-color: var(--line); }
 body[data-theme] .spot.clean { background: var(--calm-soft); border-color: var(--calm); border-style: dashed; }
 body[data-theme] .sources .dot, body[data-theme] .dot { background: var(--calm); animation: none; }
-body[data-theme] .feedline, body[data-theme] #toast { background: var(--ink); color: var(--paper); border-radius: 999px; }
+body[data-theme] .feedline, body[data-theme] #toast { background: var(--ink); color: var(--paper); border-radius: var(--r-full); }
 body[data-theme] .timeline .track i.bed { background: var(--calm); }
 body[data-theme] .amber { color: var(--warn); }
 body[data-theme] .redtext { color: var(--alert); }
 
-/* A · Raked sand: warm stone, charcoal ink, quiet everywhere except what needs you */
-body[data-theme="sand"] {
-  --bg: #f1efeb; --paper: #faf9f6; --soft: #e7e4de; --ink: #2d2c2a; --muted: #85817a; --line: #dcd8d0;
-  --accent: #2d2c2a; --calm: #8e958c; --calm-soft: #8e958c1f;
-  --alert: #b8452e; --alert-soft: #b8452e1c; --alert-halo: #b8452e14; --warn: #b08440; --warn-soft: #b084401f;
-  --lift: 0 6px 24px #3a33270f; --floor: saturate(.55) sepia(.12) brightness(1.03);
-}
-body[data-theme="sand"] header {
+body[data-theme] header {
   background: repeating-radial-gradient(ellipse 140% 220% at 100% 120%, transparent 0 9px, #00000009 9px 10px), var(--bg);
 }
-
-/* B · Line plan: white paper, black hairlines, like a landscape architect's drawing */
-body[data-theme="plan"] {
-  --bg: #ffffff; --paper: #ffffff; --soft: #f3f3f1; --ink: #111111; --muted: #7a7a78; --line: #1111112e;
-  --accent: #111111; --calm: #111111; --calm-soft: #1111110d;
-  --alert: #c8402a; --alert-soft: #c8402a14; --alert-halo: #c8402a10; --warn: #6b6b69; --warn-soft: #11111110;
-  --lift: none; --floor: grayscale(1) contrast(1.08) brightness(1.06);
-}
-body[data-theme="plan"] button, body[data-theme="plan"] form, body[data-theme="plan"] .pin,
-body[data-theme="plan"] .who, body[data-theme="plan"] .gear { border-radius: 2px; }
-body[data-theme="plan"] form { border: 1px solid var(--ink); }
-body[data-theme="plan"] h1, body[data-theme="plan"] h2, body[data-theme="plan"] .label { font-weight: 400; letter-spacing: .3px; }
-body[data-theme="plan"] .tabs button { text-transform: uppercase; font-size: 11.5px; letter-spacing: 1.6px; }
-
-/* C · Sora: soft morning sky, slate ink, floor kept in full color */
-body[data-theme="sora"] {
-  --bg: #f5f7f8; --paper: #ffffff; --soft: #e8eef2; --ink: #23313b; --muted: #7b8a94; --line: #dfe6ea;
-  --accent: #23313b; --calm: #6f93ad; --calm-soft: #6f93ad1f;
-  --alert: #c4553f; --alert-soft: #c4553f1a; --alert-halo: #c4553f14; --warn: #c08a3e; --warn-soft: #c08a3e1f;
-  --lift: 0 8px 30px #23313b10; --floor: saturate(.85) brightness(1.02);
-}
-body[data-theme="sora"] header { background: linear-gradient(180deg, #e9f0f5, var(--bg)); }
-body[data-theme="sora"] .canvas { background: linear-gradient(#eef3f6, var(--bg) 30%); }
 
 /* keep invisible hit areas and text buttons transparent */
 body[data-theme] .hit, body[data-theme] nav button, body[data-theme] .tabs button, body[data-theme] .bare { background: transparent; }
@@ -88,24 +56,37 @@ body[data-theme] .demo { background: var(--soft); border-color: var(--line); }
 body[data-theme] .onboard, body[data-theme] section { background: transparent; }
 body[data-theme] .choice.on { background: var(--soft); border-color: var(--ink); }
 
-/* Logo type: Jost like the RENSORA wordmark. Light weights, calm headings, spaced capitals for labels. */
-@font-face { font-family: Jost; src: url(jost.woff2) format("woff2"); font-weight: 300 600; font-display: swap; }
-body[data-theme] { font-family: Jost, Inter, sans-serif; font-size: 15px; }
-body[data-theme] h1, body[data-theme] h2 { font-weight: 400; letter-spacing: .4px; }
-body[data-theme] h1 { font-size: clamp(25px, 2.1vw, 34px); }
-body[data-theme] h2 { font-size: 24px; }
-body[data-theme] h3 { font-size: 12.5px; font-weight: 500; letter-spacing: 2.4px; text-transform: uppercase; color: var(--ink); }
+/* Type: Jost everywhere. Sentence case for nav, filters, buttons and titles; spaced capitals only for small eyebrow labels. */
+body[data-theme] { font-family: var(--font); font-size: var(--t-md); }
+body[data-theme] h1, body[data-theme] h2 { font-weight: 400; }
+body[data-theme] h1 { font-size: var(--t-xl); }
+body[data-theme] h2 { font-size: var(--t-xl); }
+body[data-theme] h3 { font-size: var(--t-md); font-weight: 500; color: var(--ink); }
 body[data-theme] b, body[data-theme] strong { font-weight: 500; }
-body[data-theme] button, body[data-theme] select { font-weight: 400; letter-spacing: .2px; }
+body[data-theme] button, body[data-theme] select { font-weight: 400; }
 body[data-theme] p { color: var(--muted); line-height: 1.6; }
-body[data-theme] nav button { font-size: 12.5px; font-weight: 400; letter-spacing: 2.4px; text-transform: uppercase; }
+body[data-theme] nav button { font-size: var(--t-md); font-weight: 400; color: var(--muted); }
+body[data-theme] nav .on { color: var(--ink); }
 body[data-theme] svg { stroke-width: 1.5; }
-body[data-theme] .green { font-size: 12.5px; font-weight: 500; letter-spacing: 2.6px; text-transform: uppercase; border-radius: 999px; }
-body[data-theme] .tag, body[data-theme] .live-badge, body[data-theme] .label { font-size: 10.5px; font-weight: 500; letter-spacing: 2.2px; text-transform: uppercase; }
-body[data-theme] .pri { font-weight: 500; letter-spacing: 1.4px; }
+body[data-theme] .green { font-size: var(--t-md); font-weight: 500; border-radius: var(--r-full); }
+body[data-theme] .tag, body[data-theme] .live-badge, body[data-theme] .label { font-size: var(--t-xs); font-weight: 500; letter-spacing: var(--track-caps); text-transform: uppercase; }
+body[data-theme] .pri { font-weight: 500; }
 body[data-theme] .todo.late time, body[data-theme] .sources small, body[data-theme] .steps li.on, body[data-theme] .steps li.done,
 body[data-theme] .todo-done summary, body[data-theme] button.avatar { font-weight: 500; }
-body[data-theme] button.avatar { letter-spacing: 1.2px; font-size: 13px; }
-body[data-theme] .pin, body[data-theme] .who { font-weight: 500; letter-spacing: .3px; }
-body[data-theme] .tabs button { font-size: 12px; letter-spacing: 1.6px; text-transform: uppercase; }
+body[data-theme] button.avatar { font-size: var(--t-xs); letter-spacing: .08em; }
+body[data-theme] .pin, body[data-theme] .who { font-weight: 500; }
+body[data-theme] .tabs button { font-size: var(--t-sm); }
 body[data-theme] nav svg { display: none; }
+
+/* Components: one button family, used the same way everywhere.
+   .green = primary (one per card), plain button = quiet, .bare = text link. */
+body[data-theme] .green { padding: var(--s2) var(--s5); }
+body[data-theme] .bare { padding: var(--s2) var(--s3); color: var(--muted); }
+body[data-theme] .bare:hover { color: var(--ink); }
+body[data-theme] nav button, body[data-theme] .tabs button { border-radius: var(--r-full); }
+body[data-theme] nav button { border-radius: 0; }
+body[data-theme] select { appearance: none; padding-right: var(--s6);
+  background: var(--paper) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='none' stroke='%2385817a' stroke-width='1.5'%3E%3Cpath d='m3 4.5 3 3 3-3'/%3E%3C/svg%3E") no-repeat right 14px center; }
+body[data-theme] .card, body[data-theme] dialog { border-radius: var(--r-md); }
+body[data-theme] .tabs { gap: var(--s1); }
+body[data-theme] .tabs svg { display: none; }
