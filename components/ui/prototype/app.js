@@ -359,7 +359,6 @@ function spot(x, y, c = "") {
   );
 }
 function coords(n) {
-  if (isoOn() && onFloor()) return isoPct(...isoRoomCenter(n), 0.4);
   if (n === 6) return [16, 82];
   if (n === 9) return [81, 43];
   let i = [
@@ -373,7 +372,7 @@ function coords(n) {
 function map(content, r = false) {
   return (
     '<div class="map ' +
-    (r ? "room" : isoOn() && onFloor() ? "iso" : "") +
+    (r ? "room" : "") +
     '" style="transform:scale(' +
     zoom +
     ')">' +
@@ -436,7 +435,7 @@ function floor() {
       );
     })
     .join("");
-  if (page === "Floor" && !["draft", "staff", "move"].includes(panel)) return map((isoOn() ? "" : html) + picture());
+  if (page === "Floor" && !["draft", "staff", "move"].includes(panel)) return map(html + picture());
   if (panel === "draft")
     return map(
       html +
@@ -2526,7 +2525,6 @@ function gearList() {
   ];
 }
 function picture() {
-  if (isoOn()) return isoPicture();
   let all = layer === "All areas",
     html = "";
   // room state tint: needs attention (red/amber), being cleaned (blue), empty and ready (green)
@@ -2629,7 +2627,6 @@ function tick() {
   if (r && document.activeElement !== r) r.value = Math.floor(viewT());
   let nowMark = document.querySelector(".timeline .now");
   if (nowMark) nowMark.style.left = (((liveEdge() - start) / 720) * 100).toFixed(2) + "%";
-  if (isoOn()) isoTick();
   let gear = gearList();
   document.querySelectorAll("[data-gear]").forEach((el) => {
     let [x, y] = gear[+el.dataset.gear][2];
@@ -2650,93 +2647,5 @@ function tick() {
         caption(stop.room ? "Room cam · " + names[i].split(" ")[0] + " entered " + roomName(stop.room) : "Hallway cam · " + names[i].split(" ")[0] + " back at Station " + (stations[i] || ""));
       lastStops[i] = k;
     }
-  });
-}
-
-// ---- Drawn floor (isofloor.js): people walk the corridor, equipment rolls ----
-// Add ?map=image to the URL to get the illustrated floor back.
-const isoOn = () => typeof isoScene === "function" && !/map=image/.test(location.search),
-  TONES = ["#8d5a3b", "#e0b48f", "#c68a63", "#f1c9a5", "#6b4430", "#d9a27c", "#a86d4a", "#eac1a0"],
-  WALK = 3; // grid units per shift-minute
-function isoWay(i, k) {
-  let mine = roster(i).filter((n) => !vacant(n));
-  if (!mine.length || k % 3 === 0) {
-    let x = ISO_DESK[stations[i]] ?? 24;
-    return { at: [x - 1.1 + (i % 3) * 1.1, 8.0], door: null, room: 0 };
-  }
-  let n = mine[k % mine.length],
-    [bx, by] = isoBed(n),
-    top = n <= 12;
-  return { at: [bx + (i % 2 ? 1.35 : -1.35), by + (top ? 1.15 : -1.15)], door: isoDoor(n), room: n };
-}
-function isoWalker(i, t = viewT()) {
-  let u = t + i * 7,
-    k = Math.floor(u / 20),
-    a = isoWay(i, k - 1),
-    b = isoWay(i, k),
-    p = isoAlong(isoPath(a, b), (u % 20) * WALK);
-  return { ...p, faceLeft: p.dx + p.dy < -0.01, k, stop: b };
-}
-function isoGearList(t = viewT()) {
-  let occ = rooms.filter((n) => !vacant(n)),
-    sick = occ.filter((n) => acuity(n) >= 4).concat(occ).slice(0, 4),
-    alert = attentionList()[0],
-    roll = (off, speed) => [((t * speed + off) % 52) - 2, ISO.lane + 0.35];
-  return [
-    ...sick.map((n, i) => ["IV pump " + (i + 1), "pump", [isoBed(n)[0] - 1.35, isoBed(n)[1] + (n <= 12 ? -0.9 : 0.9)]]),
-    ["Portable monitor", "monitor", alert ? [isoBed(alert)[0] + 1.3, isoBed(alert)[1] + (alert <= 12 ? -1 : 1)] : [33, 6.2]],
-    ["Wheelchair 1", "chair", roll(4, 0.9)],
-    ["Wheelchair 2", "chair", roll(30, 0.6)],
-    ["Crash cart", "crash", [15.2, 6.2]],
-    ["Supply cart", "cart", [31.5, 6.2]],
-  ];
-}
-function isoPicture() {
-  let all = layer === "All areas",
-    att = attentionList(),
-    hot = (n) => (day ? false : live ? live.alerts[n]?.priority === "stat" : n === 6),
-    showAtt = all || layer === "Needs Attention",
-    scene = isoScene({
-      state: (n) =>
-        showAtt && att.includes(n) ? (hot(n) ? "hot" : "warm") : vacant(n) ? (bedState(n) === "Needs cleaning" ? "clean" : "ok") : "",
-      match: (n) => hits.includes(n),
-      label: (n) => roomName(n) + (live?.patients[n] ? " · " + txt(live.patients[n].alias) : vacant(n) ? " · Vacant" : ""),
-      gear: all || layer === "Equipment" ? isoGearList().map(([name, kind], i) => isoGear(i, kind, name)).join("") : "",
-      people:
-        all || layer === "Staff"
-          ? names
-              .map((name, i) => [i, isoWalker(i).y - isoWalker(i).x])
-              .sort((a, b) => a[1] - b[1])
-              .map(([i]) => (i === out ? "" : isoPerson(i, esc(names[i].split(" ")[0]), TONES[i % TONES.length])))
-              .join("")
-          : "",
-    });
-  // place movers right away (the tick keeps them going)
-  setTimeout(isoTick, 0);
-  return (
-    scene +
-    (showAtt
-      ? att
-          .slice(0, layer === "Needs Attention" ? 12 : 4)
-          .map((n) => pin(...coords(n), num(n) + " · " + issue(n), "view('room'," + n + ")", (hot(n) ? "hot" : "warm") + (fresh.has(n) ? " fresh" : "")))
-          .join("")
-      : "")
-  );
-}
-function isoTick() {
-  document.querySelectorAll("[data-fig]").forEach((el) => {
-    let i = +el.dataset.fig,
-      w = isoWalker(i);
-    isoPlace(el, w.x, w.y, w.moving, w.faceLeft);
-    if (!w.moving && lastStops[i] !== w.k) {
-      if (lastStops[i] != null && tv == null && (w.k + i) % 2 === 0)
-        caption(w.stop.room ? "Room cam · " + names[i].split(" ")[0] + " entered " + roomName(w.stop.room) : "Hallway cam · " + names[i].split(" ")[0] + " back at Station " + (stations[i] || ""));
-      lastStops[i] = w.k;
-    }
-  });
-  let gear = isoGearList();
-  document.querySelectorAll("[data-eq]").forEach((el) => {
-    let g = gear[+el.dataset.eq];
-    if (g) isoPlace(el, g[2][0], g[2][1], false, false);
   });
 }
