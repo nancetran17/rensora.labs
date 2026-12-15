@@ -6,7 +6,7 @@
 //   /api/*       server functions (app/api/), e.g. /api/shift?scenario=night&seed=3
 // As stations improve and the ui grows into the prototype, the product picks it up on the next deploy.
 //   node factory/build-app.mjs     (from the repo root or from app/)
-import { mkdirSync, writeFileSync, cpSync, rmSync } from 'node:fs';
+import { mkdirSync, writeFileSync, cpSync, rmSync, readFileSync, existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { assemble } from './assemble.mjs';
@@ -29,6 +29,7 @@ for (const scenario of ['night', 'day']) {
 }
 writeFileSync(join(out, 'data', 'build.json'), JSON.stringify({
   builtAt: new Date().toISOString(),
+  version: existsSync(join(root, 'app', 'VERSION')) ? readFileSync(join(root, 'app', 'VERSION'), 'utf8').trim() : null,
   commit: process.env.VERCEL_GIT_COMMIT_SHA || null,
   branch: process.env.VERCEL_GIT_COMMIT_REF || null,
   problems,
