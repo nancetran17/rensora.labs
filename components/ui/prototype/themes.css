@@ -304,3 +304,10 @@ body[data-theme] .floorview .srctop .sources { align-self: center; }
   body[data-theme] .floorview .srctop .sources:hover { background: var(--soft); color: var(--ink); filter: brightness(1.15); }
 }
 body[data-theme] .floorview .hero .picker { gap: var(--s4); }
+
+/* Timeline easier to see: heavier track, marks, and time labels */
+body[data-theme] .floorview .timeline .track:before { height: 3px; top: 9.5px; border-radius: var(--r-full); background: color-mix(in srgb, var(--ink) 45%, transparent); }
+body[data-theme] .floorview .timeline .track i { width: 8px; height: 8px; top: 7px; }
+body[data-theme] .floorview .timeline .track .now { width: 3px; height: 18px; top: 2px; border-radius: var(--r-full); background: var(--ink); }
+body[data-theme] .floorview .timeline .ticks { font-size: 13px; font-weight: 500; letter-spacing: .06em; color: var(--ink); }
+body[data-theme] .floorview .timeline .ticks .link { font-size: 13px; font-weight: 500; }
