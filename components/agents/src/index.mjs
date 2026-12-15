@@ -90,7 +90,7 @@ export function createAgents({ floor, shiftStart }) {
     return ids[0];
   }
 
-  const patients = (c) => `${c} patient${c === 1 ? '' : 's'}`;
+  const countPatients = (c) => `${c} patient${c === 1 ? "" : "s"}`;
 
   // One rebalance task per uncovered bed, sickest first, spreading the beds across nurses as we go.
   // Empty beds stay uncovered (tasks route to charge) but don't need a nurse yet, so no task.
@@ -106,7 +106,7 @@ export function createAgents({ floor, shiftStart }) {
       let reason;
       if (pick) {
         const l = load[pick];
-        reason = `Cover ${bedLabel} with ${nurses[pick].alias}: ${why}, ${nurses[pick].alias} has ${patients(l.count)} (acuity load ${l.weight})`;
+        reason = `Cover ${bedLabel} with ${nurses[pick].alias}: ${why}, ${nurses[pick].alias} has ${countPatients(l.count)} (acuity load ${l.weight})`;
         l.weight += acuity;
         l.count += 1;
       } else {
