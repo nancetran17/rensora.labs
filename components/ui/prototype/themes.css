@@ -223,3 +223,17 @@ body[data-theme] #toast { top: auto; bottom: 96px; }
 body[data-theme] .floorview .asktop .hero { margin: 0 0 var(--s4); }
 body[data-theme] .floorview .asktop .hero .eyebrow { font-size: var(--t-md); color: var(--ink); gap: var(--s2); }
 body[data-theme] .floorview .asktop .hero .sub { font-size: var(--t-lg); color: var(--ink); font-weight: 300; margin-top: var(--s2); }
+/* turn dial, bottom right above the sources line */
+.dial { position: absolute; right: var(--s7); bottom: 96px; z-index: 9; width: 56px; height: 56px; border-radius: var(--r-full);
+  border: 1px solid var(--line); background: color-mix(in srgb, var(--paper) 70%, transparent); backdrop-filter: blur(8px);
+  box-shadow: var(--lift); cursor: grab; touch-action: none; rotate: var(--rz, 0deg); }
+.dial i { position: absolute; left: 50%; top: 6px; width: 8px; height: 8px; margin-left: -4px; border-radius: var(--r-full); background: var(--alert); }
+.dial::after { content: ""; position: absolute; inset: 14px; border-radius: var(--r-full); border: 1px dashed var(--line); }
+.dial.turning { cursor: grabbing; }
+body.night .dial { background: #1a2337d9; border-color: #ffffff22; }
+body.night .dial::after { border-color: #ffffff22; }
+@media (max-width: 760px) { .dial { right: var(--s4); bottom: 120px; } }
+.floorview .stage { z-index: 1; } .floorview .canvas > .asktop, .floorview .canvas > .tools { position: absolute; z-index: 8; } .floorview .canvas > .asktop { position: relative; }
+/* while the floor is moved or turned, controls go solid so the floor doesn't show through */
+body.night .floorview.moved .tabs, body.night .floorview.moved .asktop form { background: #1b2438; backdrop-filter: none; }
+.floorview.moved .tabs, .floorview.moved .asktop form { background: var(--paper); }

@@ -389,7 +389,7 @@ function map(content, r = false) {
   return (
     '<div class="map ' +
     (r ? "room" : "") +
-    '" style="transform:' + mapTransform() + ";--iz:" + Math.max(1 / zoom, 0.55) + ";--rz:" + rotZ + "deg" +
+    '" style="transform:' + mapTransform() + ";--iz:" + Math.max(1 / (zoom * turnFit()), 0.55) + ";--rz:" + rotZ + "deg" +
     '">' +
     content +
     "</div>"
@@ -2232,7 +2232,7 @@ function render() {
       (onFloor() ? "" : pinned()) +
       '</div><div class="stage">' +
       floor() +
-      (onFloor() && !room ? '<div class="feedline" aria-live="polite"></div>' : "") +
+      (onFloor() && !room ? '<div class="feedline" aria-live="polite"></div><div class="dial" role="slider" aria-label="Turn the floor" title="Drag around to turn the floor · double-click to straighten" style="--rz:' + rotZ + 'deg"><i></i></div>' : "") +
       '</div><div class="bottom">' +
       (onFloor() && !room ? timelineBar() : "") +
       (onFloor() && !room
@@ -2800,19 +2800,29 @@ let panX = 0,
   drag = null;
 const TMAX = 55;
 function mapTransform() {
-  return "translate(" + panX + "px," + panY + "px) perspective(1600px) rotateX(" + tilt + "deg) rotateZ(" + rotZ + "deg) scale(" + zoom + ")";
+  return "translate(" + panX + "px," + panY + "px) perspective(1600px) rotateX(" + tilt + "deg) rotateZ(" + rotZ + "deg) scale(" + zoom * turnFit() + ")";
+}
+// shrink the floor while it's turned so the whole floor stays in view
+function turnFit() {
+  let m = document.querySelector(".stage .map"),
+    k = m ? m.offsetWidth / Math.max(1, m.offsetHeight) : 1.78,
+    t = (rotZ * Math.PI) / 180,
+    c = Math.abs(Math.cos(t)),
+    sn = Math.abs(Math.sin(t));
+  return Math.min(1, 1 / (c + sn / k), 1 / (c + sn * k));
 }
 const viewMoved = () => !!(panX || panY || rotZ || tilt || zoom !== 1);
 const ZMIN = 0.6,
   ZMAX = 3;
 function placeMap() {
   let m = document.querySelector(".stage .map");
-  if (m) { m.style.transform = mapTransform(); m.style.setProperty("--iz", Math.max(1 / zoom, 0.55)); m.style.setProperty("--rz", rotZ + "deg"); }
+  if (m) { m.style.transform = mapTransform(); m.style.setProperty("--iz", Math.max(1 / (zoom * turnFit()), 0.55)); m.style.setProperty("--rz", rotZ + "deg"); }
   document.querySelector(".layout")?.classList.toggle("moved", viewMoved());
+  document.querySelector(".dial")?.style.setProperty("--rz", rotZ + "deg");
 }
 document.addEventListener("pointerdown", (e) => {
   let st = e.target.closest(".stage");
-  if (!st || (e.button !== 0 && e.button !== 2) || e.target.closest("button, a, input")) return;
+  if (!st || (e.button !== 0 && e.button !== 2) || e.target.closest("button, a, input, .dial")) return;
   // plain drag moves the floor; right-drag (or Shift/Option + drag) twists and tilts it
   let twist = e.button === 2 || e.shiftKey || e.altKey;
   drag = { x: e.clientX, y: e.clientY, px: panX, py: panY, rz: rotZ, t: tilt, twist, moved: false, id: e.pointerId };
@@ -2898,4 +2908,40 @@ document.addEventListener("dblclick", (e) => {
 // Esc closes the chat column
 document.addEventListener("keydown", (e) => {
   if (e.key === "Escape" && typeof chatting === "function" && chatting()) go("Floor");
+});
+
+// Turn dial: grab the knob and turn it like a dial (for browsers that don't pass the trackpad rotate gesture)
+let dialDrag = null;
+const dialAngle = (el, e) => {
+  let r = el.getBoundingClientRect();
+  return (Math.atan2(e.clientY - (r.top + r.height / 2), e.clientX - (r.left + r.width / 2)) * 180) / Math.PI;
+};
+document.addEventListener("pointerdown", (e) => {
+  let d = e.target.closest(".dial");
+  if (!d) return;
+  e.preventDefault();
+  d.setPointerCapture?.(e.pointerId);
+  dialDrag = { el: d, a: dialAngle(d, e), rz: rotZ };
+  d.classList.add("turning");
+});
+document.addEventListener("pointermove", (e) => {
+  if (!dialDrag) return;
+  let a = dialAngle(dialDrag.el, e),
+    da = a - dialDrag.a;
+  if (da > 180) da -= 360;
+  if (da < -180) da += 360;
+  dialDrag.a = a;
+  dialDrag.rz += da;
+  rotZ = dialDrag.rz;
+  placeMap();
+});
+document.addEventListener("pointerup", () => {
+  if (dialDrag) dialDrag.el.classList.remove("turning");
+  dialDrag = null;
+});
+document.addEventListener("dblclick", (e) => {
+  if (!e.target.closest(".dial")) return;
+  rotZ = 0;
+  let m = document.querySelector(".stage .map");
+  if (m) { m.style.transition = "transform var(--slow) var(--ease)"; placeMap(); setTimeout(() => (m.style.transition = ""), 400); }
 });
