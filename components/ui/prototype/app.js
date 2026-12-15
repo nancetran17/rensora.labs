@@ -1100,8 +1100,274 @@ function toggleDay() {
   shift = day ? 670 : 1240;
   go("Floor");
 }
+const personas = [
+    ["Nurse Manager", "Runs the unit: staffing, flow, quality", "clipboard-list"],
+    ["Bedside Nurse", "Cares for 4–5 patients each shift", "stethoscope"],
+    ["Ops Admin", "Beds, transfers and throughput across floors", "building-2"],
+  ],
+  sources = {
+    "Nurse Manager": [
+      ["Staffing & scheduling", "Rosters, call-ins, float pool", "calendar-days"],
+      ["EHR census (ADT)", "Admits, discharges, transfers", "database"],
+      ["Quality dashboard", "Falls, CLABSI, pressure injuries", "shield-check"],
+      ["Huddle notes", "Shared doc or notes app", "notebook-pen"],
+    ],
+    "Bedside Nurse": [
+      ["EHR assignments", "Your patients and their orders", "database"],
+      ["eMAR", "Med times and overdue doses", "pill"],
+      ["Nurse call & devices", "Call lights, pumps, monitors", "bell-ring"],
+      ["Personal notes", "Handoff notes and reminders", "notebook-pen"],
+    ],
+    "Ops Admin": [
+      ["Bed management", "Bed status and cleaning queue", "bed-double"],
+      ["EHR census (ADT)", "Admits, discharges, transfers", "database"],
+      ["ED tracking board", "Boarders and pending admits", "ambulance"],
+      ["Ops notes", "Shared doc or notes app", "notebook-pen"],
+    ],
+  },
+  metricsBy = {
+    "Nurse Manager": [
+      ["Nurse-to-patient ratio", "1:4"],
+      ["Open shifts tomorrow", "2"],
+      ["Overtime hours (week)", "31"],
+      ["Overdue reassessments", () => (day || done ? 0 : 1)],
+      ["Falls this month", "0"],
+      ["Discharges before noon", () => (day ? "2 of 6" : "38%")],
+    ],
+    "Bedside Nurse": [
+      ["My overdue tasks", () => (day || done ? 0 : 1)],
+      ["Meds due next hour", "4"],
+      ["Patients assigned", "4"],
+      ["Unanswered call lights", "0"],
+      ["Fall-risk patients", "2"],
+      ["Pending discharges", () => (day ? discharges.length : 1)],
+    ],
+    "Ops Admin": [
+      ["Census / capacity", "22 / 24"],
+      ["Beds ready now", () => (day ? discharges.filter((d) => d[1] === "Ready").length : 2)],
+      ["ED boarders", "3"],
+      ["Avg. discharge time", "1:40 PM"],
+      ["Transfers pending", "1"],
+      ["Bed turnaround", "52 min"],
+    ],
+  };
+const val = (m) => (typeof m[1] === "function" ? m[1]() : m[1]);
+let profile = JSON.parse(localStorage.getItem("rensora-profile") || "null"),
+  setup = profile
+    ? null
+    : { step: 0, persona: "", linked: [], notes: "", picks: [] };
+function startSetup() {
+  setup = profile
+    ? { step: 0, ...JSON.parse(JSON.stringify(profile)) }
+    : { step: 0, persona: "", linked: [], notes: "", picks: [] };
+  render();
+}
+function setPersona(i) {
+  if (setup.persona !== personas[i][0]) {
+    setup.linked = [];
+    setup.picks = [];
+  }
+  setup.persona = personas[i][0];
+  render();
+}
+function link(i) {
+  let k = sources[setup.persona][i][0];
+  setup.linked = setup.linked.includes(k)
+    ? setup.linked.filter((v) => v !== k)
+    : [...setup.linked, k];
+  render();
+}
+function pick(i) {
+  let k = metricsBy[setup.persona][i][0];
+  if (setup.picks.includes(k)) setup.picks = setup.picks.filter((v) => v !== k);
+  else if (setup.picks.length < 3) setup.picks = [...setup.picks, k];
+  else return toast("Pick up to three. Remove one to swap it.");
+  render();
+}
+function stepTo(n) {
+  if (n === 3) {
+    profile = {
+      persona: setup.persona,
+      linked: setup.linked,
+      notes: setup.notes,
+      picks: setup.picks,
+    };
+    localStorage.setItem("rensora-profile", JSON.stringify(profile));
+    setup = null;
+    render();
+    return toast("You’re set up as " + profile.persona + ".");
+  }
+  setup.step = n;
+  render();
+  $(".onboard h1").focus();
+}
+function choice(i, on, title, text, ic, a, role) {
+  return (
+    '<button class="choice' +
+    (on ? " on" : "") +
+    '" role="' +
+    role +
+    '" aria-checked="' +
+    on +
+    '" onclick="' +
+    a +
+    "(" +
+    i +
+    ')"><span class="avatar">' +
+    icon(ic) +
+    "</span><span><b>" +
+    title +
+    "</b><small>" +
+    text +
+    "</small></span>" +
+    icon(on ? "circle-check" : role === "radio" ? "circle" : "plus") +
+    "</button>"
+  );
+}
+function onboarding() {
+  let s = setup,
+    steps = ["Your role", "Connect data", "Your numbers"],
+    body,
+    ok;
+  if (s.step === 0) {
+    ok = !!s.persona;
+    body =
+      p("We’ll tailor the floor, alerts and questions to how you work.") +
+      '<div class="choices" role="radiogroup" aria-label="Persona">' +
+      personas
+        .map((v, i) =>
+          choice(i, s.persona === v[0], v[0], v[1], v[2], "setPersona", "radio"),
+        )
+        .join("") +
+      "</div>";
+  } else if (s.step === 1) {
+    ok = true;
+    body =
+      p(
+        "Link the sources you already use. This demo only simulates the connection; no real systems are contacted.",
+      ) +
+      '<div class="choices">' +
+      sources[s.persona]
+        .map((v, i) =>
+          choice(
+            i,
+            s.linked.includes(v[0]),
+            v[0],
+            s.linked.includes(v[0]) ? "Connected · synthetic data" : v[1],
+            v[2],
+            "link",
+            "checkbox",
+          ),
+        )
+        .join("") +
+      '</div><label class="field">Anything else we should know? (optional)<textarea rows="2" placeholder="e.g. huddle at 7:15, Station C is short on pumps" oninput="setup.notes=this.value">' +
+      esc(s.notes) +
+      "</textarea></label>";
+  } else {
+    ok = s.picks.length > 0;
+    body =
+      p(
+        "Pick up to three. They stay pinned at the top of your floor view. <b>" +
+          s.picks.length +
+          " of 3</b> chosen.",
+      ) +
+      '<div class="choices grid" aria-label="Metrics">' +
+      metricsBy[s.persona]
+        .map((v, i) => {
+          let n = s.picks.indexOf(v[0]) + 1;
+          return (
+            '<button class="choice' +
+            (n ? " on" : "") +
+            '" role="checkbox" aria-checked="' +
+            !!n +
+            '" onclick="pick(' +
+            i +
+            ')"' +
+            (!n && s.picks.length === 3 ? ' aria-disabled="true"' : "") +
+            '><span><b>' +
+            v[0] +
+            "</b><small>Now: " +
+            val(v) +
+            '</small></span><span class="rank">' +
+            (n || "") +
+            "</span></button>"
+          );
+        })
+        .join("") +
+      "</div>";
+  }
+  return (
+    '<section class="onboard" aria-labelledby="ob-title"><ol class="steps">' +
+    steps
+      .map(
+        (v, i) =>
+          '<li class="' +
+          (i < s.step ? "done" : i === s.step ? "on" : "") +
+          '"' +
+          (i === s.step ? ' aria-current="step"' : "") +
+          "><span>" +
+          (i < s.step ? icon("check") : i + 1) +
+          "</span>" +
+          v +
+          "</li>",
+      )
+      .join("") +
+    '</ol><h1 id="ob-title" tabindex="-1">' +
+    [
+      "Who are you on 5 West?",
+      "Connect your data and notes",
+      "What numbers matter most?",
+    ][s.step] +
+    "</h1>" +
+    body +
+    '<div class="row">' +
+    (s.step
+      ? b(icon("arrow-left") + "Back", "stepTo(" + (s.step - 1) + ")", "bare")
+      : profile
+        ? b("Cancel", "setup=null;render()", "bare")
+        : "<span></span>") +
+    group(
+      (s.step === 1 ? b("Skip for now", "stepTo(2)", "bare") : "") +
+        '<button class="green" onclick="stepTo(' +
+        (s.step + 1) +
+        ')"' +
+        (ok ? "" : " disabled") +
+        ">" +
+        (s.step === 2 ? "Open my floor" : "Continue") +
+        icon("arrow-right") +
+        "</button>",
+    ) +
+    "</div></section>"
+  );
+}
+function pinned() {
+  if (!profile || room || panel === "draft") return "";
+  let all = metricsBy[profile.persona];
+  return (
+    '<div class="pinned" aria-label="Your numbers">' +
+    profile.picks
+      .map((k) => {
+        let m = all.find((v) => v[0] === k);
+        return m ? "<div><small>" + m[0] + "</small><b>" + val(m) + "</b></div>" : "";
+      })
+      .join("") +
+    '<button class="bare" aria-label="Change your numbers" onclick="startSetup()">' +
+    icon("settings-2") +
+    "</button></div>"
+  );
+}
 function render() {
   dialog.close();
+  if (setup) {
+    $("header").innerHTML =
+      '<div class="brand"><span class="logo">' +
+      icon("activity") +
+      "</span>Rensora Labs</div>" +
+      tag("Setup · step " + (setup.step + 1) + " of 3");
+    $("main").innerHTML = onboarding();
+    lucide.createIcons();
+    return;
+  }
   $("header").innerHTML =
     '<div class="brand"><span class="logo">' +
     icon("activity") +
@@ -1133,7 +1399,12 @@ function render() {
           icon("chevron-down"),
         "toggleDay()",
         "bare time",
-      ) + '<span class="avatar">NK</span>',
+      ) +
+        '<button class="avatar" aria-label="Profile: ' +
+        (profile ? profile.persona : "Set up") +
+        ' (change setup)" onclick="startSetup()">' +
+        (profile ? profile.persona.split(" ").map((w) => w[0]).join("") : "NK") +
+        "</button>",
     );
   $("main").innerHTML = ["Simulate", "Predict"].includes(page)
     ? simulationUI()
@@ -1158,6 +1429,7 @@ function render() {
             )
             .join("") +
           "</div>") +
+      pinned() +
       '</div><div class="stage">' +
       floor() +
       '</div><div class="bottom"><div class="zoom">' +
