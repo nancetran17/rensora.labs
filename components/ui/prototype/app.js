@@ -643,8 +643,7 @@ function task(n) {
         b(
           contacted.has(n) ? "View message" : "Contact " + names[o],
           "message(" + n + ")",
-          "green",
-        ) + b("Task log", "historyLog(" + n + ")"),
+        ) + b("Task log", "historyLog(" + n + ")", "bare"),
       ) +
       review(n) +
       "</section>"
@@ -673,8 +672,8 @@ function task(n) {
       day
         ? b("View order", "historyLog(" + n + ")")
         : n === 6
-          ? b(contact ? "View message" : "Contact Kim", "message()", "green") +
-            b("Task log", "historyLog(6)")
+          ? b(contact ? "View message" : "Contact Kim", "message()") +
+            b("Task log", "historyLog(6)", "bare")
           : b("Book transport", "book()") +
             b("Order log", "historyLog(9)", "bare"),
     ) +
@@ -694,9 +693,9 @@ function review(n) {
       ? '<div class="group review">' + tag("Declined") + "</div>"
       : '<div class="group review" role="group" aria-label="Review suggestion">' +
         '<button class="green" aria-label="Approve: ' + what + '" onclick="taskAction(' + n + ",'approve')\">" +
-        icon("check") + "Approve</button>" +
-        '<button aria-label="Decline: ' + what + '" onclick="taskAction(' + n + ",'decline')\">" +
-        icon("x") + "Decline</button></div>";
+        "Approve</button>" +
+        '<button class="bare" aria-label="Decline: ' + what + '" onclick="taskAction(' + n + ",'decline')\">" +
+        "Not now</button></div>";
 }
 function book() {
   booked = true;
@@ -2117,14 +2116,10 @@ function disconnect(id) {
   profilePanel();
   toast(connOf(id).name + " disconnected. Its items are hidden from To-Do.");
 }
-// Connected Sky look. Default sand; ?theme=plan|sora to preview others, ?theme=off for the old look
-const theme = (() => {
-  const q = new URLSearchParams(location.search).get("theme");
-  if (q) localStorage.setItem("rensora-theme", q === "off" ? "" : q);
-  const t = localStorage.getItem("rensora-theme");
-  return t === null ? "sand" : t; // V2 default: Raked sand
-})();
-if (theme) document.body.dataset.theme = theme;
+// Connected Sky look (raked sand) is the only look. Tokens live in tokens.css.
+const theme = "sand";
+localStorage.removeItem("rensora-theme");
+document.body.dataset.theme = theme;
 const brand = () =>
   theme
     ? '<div class="brand" title="Rensora Labs · Connected Sky"><img class="enso" src="brand/rensora-mark.svg" alt="" /><span class="word">Rensora</span></div>'

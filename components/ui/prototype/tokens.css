@@ -1,0 +1,49 @@
+/* Rensora design tokens. Every size, color, radius and timing in the app comes from here.
+   Rule of thumb: if a value isn't a token, it's a bug. */
+@font-face { font-family: Jost; src: url(jost.woff2) format("woff2"); font-weight: 300 600; font-display: swap; }
+@font-face { font-family: Renso; src: url(renso.woff2); font-weight: 300; }
+
+:root {
+  /* Type: five sizes, three weights, one caps tracking */
+  --font: Jost, system-ui, sans-serif;
+  --t-xs: 11px;   /* eyebrow labels (the only uppercase) */
+  --t-sm: 13px;   /* meta, chips, secondary text */
+  --t-md: 15px;   /* body, buttons, nav */
+  --t-lg: 20px;   /* panel titles */
+  --t-xl: 28px;   /* page titles */
+  --w-light: 300; --w-regular: 400; --w-medium: 500;
+  --track-caps: .2em;
+
+  /* Space: a 4px grid */
+  --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 32px; --s7: 48px; --s8: 64px;
+
+  /* Shape */
+  --r-xs: 4px; --r-sm: 8px; --r-md: 16px; --r-full: 999px;
+
+  /* Motion: one curve, two speeds */
+  --ease: cubic-bezier(.2, .7, .2, 1);
+  --fast: 160ms; --slow: 320ms;
+
+  /* Color: raked sand. Ink and sand for everything; vermilion only for what needs a person. */
+  --bg: #f1efeb; --paper: #faf9f6; --soft: #e7e4de; --line: #dcd8d0;
+  --ink: #2d2c2a; --muted: #85817a;
+  --calm: #8e958c; --calm-soft: #8e958c1f;
+  --alert: #b8452e; --alert-soft: #b8452e1c; --alert-halo: #b8452e14;
+  --warn: #b08440; --warn-soft: #b084401f;
+  --accent: var(--ink);
+  --lift: 0 1px 2px #3a33270a, 0 8px 24px #3a33270f;
+  --floor: saturate(.55) sepia(.12) brightness(1.03);
+
+  /* Legacy aliases used by older rules and inline styles */
+  --g: var(--accent); --l: var(--line); --m: var(--muted); --r: var(--alert);
+}
+
+/* Motion defaults: things glide instead of popping */
+button, select, input, a, .pin, .who, .gear, .spot, .tabs button, nav button, section, .card {
+  transition: background-color var(--fast) var(--ease), color var(--fast) var(--ease),
+    border-color var(--fast) var(--ease), opacity var(--fast) var(--ease),
+    box-shadow var(--fast) var(--ease), transform var(--fast) var(--ease);
+}
+aside { animation: rise var(--slow) var(--ease); }
+@keyframes rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { *, *:before, *:after { transition: none !important; animation: none !important; } }

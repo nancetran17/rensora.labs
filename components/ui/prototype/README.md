@@ -23,4 +23,8 @@ From this folder (`components/ui/prototype/`) run `python3 -m http.server 3000` 
 
 The map uses fixed illustrations and interactive overlays. Questions use local matching rules. Forecasts use illustrative calculations. This demo does not connect to clinical systems, send messages or change real rosters. Do not use it to make clinical or staffing decisions.
 
-Inter and Lucide are bundled under the terms in font-license.txt and icons-license.txt.
+Jost and Lucide are bundled under the terms in jost-license.txt and icons-license.txt.
+
+## Design tokens
+
+Every size, color, radius and timing comes from `tokens.css` (five type sizes, a 4px spacing grid, three radii, one easing curve, the raked-sand palette). `style.css` is layout, `themes.css` is the Connected Sky component layer. If you need a value that isn't a token, add the token first.
