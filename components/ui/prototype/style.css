@@ -389,6 +389,96 @@ form:focus-within #suggest {
 #suggest button:hover {
   background: #eff7f2;
 }
+/* Ask the floor: question box at the top of the floor view */
+.asktop {
+  position: relative;
+  z-index: 6;
+  padding: 18px 3% 0;
+}
+.asktop form {
+  width: 100%;
+  max-width: 640px;
+  margin: 0;
+}
+.asktop #suggest {
+  bottom: auto;
+  top: calc(100% + 6px);
+}
+.hit.match {
+  color: white;
+  background: var(--g);
+  border-radius: 8px;
+  outline: 3px solid #16bc6066;
+  z-index: 4;
+  animation: ping 1.6s ease-out 2;
+}
+@keyframes ping {
+  0% {
+    outline-width: 0;
+  }
+  60% {
+    outline-width: 9px;
+  }
+}
+.spot.ask {
+  background: #16bc6026;
+  border-color: #169554;
+  box-shadow: 0 0 20px #16955433;
+}
+.card {
+  display: flex;
+  flex-direction: column;
+}
+.card h2 {
+  margin-bottom: 4px;
+}
+.task {
+  justify-content: flex-start;
+}
+.task > span:nth-child(2) {
+  flex: 1;
+}
+.pri {
+  flex: none;
+  min-width: 62px;
+  text-align: center;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+  padding: 4px 6px;
+  border-radius: 5px;
+  background: #eff2f0;
+  color: var(--m);
+}
+.pri.stat {
+  background: var(--r);
+  color: white;
+}
+.pri.urgent {
+  background: #ffe3d6;
+  color: #a12a12;
+}
+.pri.routine {
+  background: #e6f5ec;
+  color: var(--g);
+}
+@media (max-width: 820px) {
+  .asktop {
+    padding: 12px 3% 0;
+  }
+  .canvas:has(.asktop) {
+    height: calc(60vw + 200px);
+  }
+  .asktop ~ .stage {
+    inset: 175px 3% 12px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hit.match {
+    animation: none;
+  }
+}
 aside {
   border-left: 1px solid var(--l);
   padding: 28px 7%;
