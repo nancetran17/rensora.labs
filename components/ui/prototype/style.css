@@ -989,21 +989,18 @@ button.avatar {
   margin-bottom: 14px;
 }
 .me > span:nth-child(2),
-.conns li > span:nth-child(2),
-.todos li > span:nth-child(2) {
+.conns li > span:nth-child(2) {
   flex: 1;
   display: grid;
   gap: 2px;
 }
 .me small,
 .conns small,
-.todos small,
 .hint {
   color: var(--m);
 }
 .conns,
-.perms,
-.todos {
+.perms {
   list-style: none;
   padding: 0;
   margin: 0;
@@ -1065,132 +1062,133 @@ button.avatar {
   display: grid;
 }
 /* To-Do view */
-.todo {
-  max-width: 820px;
+.sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+}
+.todos {
+  max-width: 680px;
   margin: 0 auto;
-  padding: 30px 20px 60px;
+  padding: 28px 20px 60px;
 }
-.todo h1 {
-  margin: 0;
-}
-.chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 7px;
-  margin: 6px 0 16px;
-}
-.chip {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  border: 1px solid var(--l);
-  border-radius: 99px;
-  padding: 5px 11px;
-  font-size: 12.5px;
+.todos > .row p {
   color: var(--m);
-  background: #f5f6f5;
+  margin: 10px 0;
 }
-.chip.on {
-  color: var(--g);
-  background: #edf6f0;
-  border-color: #b9d3c4;
+.todos .add {
+  padding: 7px 11px;
 }
-.chip svg {
-  width: 15px;
-  height: 15px;
+.todos .todo-add {
+  width: 100%;
+  max-width: none;
+  margin: 4px 0 12px;
+  padding: 6px 6px 6px 14px;
+  border-radius: 10px;
+  box-shadow: none;
 }
-.todos li {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  padding: 12px 6px;
-  border-bottom: 1px solid var(--l);
-}
-.todos li {
-  border-left: 3px solid transparent;
-}
-.todos li.urgent {
-  border-left-color: var(--r);
-}
-.todos li.done b {
-  text-decoration: line-through;
-  color: var(--m);
-}
-.todos .check {
-  padding: 2px;
-}
-.todos .done .check {
-  color: var(--g);
-}
-.todos .ev {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  font-style: italic;
-}
-.todos .ev svg,
-.src svg {
-  width: 15px;
-  height: 15px;
-}
-.src {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  font-size: 12.5px;
-  color: var(--m);
-  text-align: right;
-}
-.src em {
-  font-style: normal;
-  font-weight: 650;
-  color: var(--r);
-  margin-left: 6px;
-}
-.hidden-note {
-  margin-top: 16px;
-  padding: 12px 14px;
-  border: 1px dashed #b9c4bf;
-  border-radius: 12px;
-  color: var(--m);
-}
-.hidden-note span {
+.todo-add input[name="text"] {
   flex: 1;
 }
-@media (max-width: 1050px) {
-  button.avatar {
-    display: grid;
-  }
+.todo-add input[name="due"] {
+  width: auto;
+  color: var(--m);
 }
-@media (max-width: 640px) {
-  .todos li {
-    flex-wrap: wrap;
-  }
-  .src {
-    width: 100%;
-    padding-left: 32px;
-    text-align: left;
-  }
-.review {
-  margin-top: 12px;
+.todos .todo-add button {
+  width: auto;
+  height: auto;
+  padding: 8px 14px;
+  border-radius: 8px;
 }
-.log ol {
+.todo-list {
   list-style: none;
-  margin: 8px 0 0;
+  margin: 0;
   padding: 0;
-  font-size: 13px;
-  line-height: 1.5;
 }
-.log li {
-  padding: 6px 0;
+.todo {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 4px;
   border-bottom: 1px solid var(--l);
+  transition: opacity 0.2s;
 }
-.log li small {
-  color: var(--m);
-  margin-right: 6px;
-  font-variant-numeric: tabular-nums;
+.todo label {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  cursor: pointer;
 }
-.log .empty {
+.todo input {
+  width: 20px;
+  height: 20px;
+  flex: none;
+  accent-color: var(--g);
+  cursor: pointer;
+}
+.todo label span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.todo small {
+  display: block;
   color: var(--m);
-  border: 0;
+  font-size: 12px;
+}
+.todo .src {
+  color: var(--m);
+  display: flex;
+}
+.todo .src svg {
+  width: 16px;
+  height: 16px;
+}
+.todo time {
+  color: var(--m);
+  font-size: 13px;
+  min-width: 70px;
+  text-align: right;
+  white-space: nowrap;
+}
+.todo.late time {
+  color: var(--r);
+  font-weight: 600;
+}
+.todo.done {
+  opacity: 0.55;
+}
+.todo-list .empty {
+  padding: 16px 4px;
+  color: var(--m);
+}
+.todo-done {
+  margin-top: 18px;
+}
+.todo-done summary {
+  color: var(--m);
+  font-weight: 550;
+  list-style: none;
+}
+.todo-done summary::-webkit-details-marker {
+  display: none;
+}
+.todo-done[open] summary svg {
+  rotate: 180deg;
+}
+@media (max-width: 820px) {
+  .todos {
+    padding: 20px 14px 50px;
+  }
+  .todo label span {
+    white-space: normal;
+  }
+  .todo time {
+    min-width: 0;
+    font-size: 12px;
+  }
 }
