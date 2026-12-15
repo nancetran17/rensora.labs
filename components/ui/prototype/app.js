@@ -643,6 +643,7 @@ function task(n) {
           "green",
         ) + b("Task log", "historyLog(" + n + ")"),
       ) +
+      review(n) +
       "</section>"
     );
   }
