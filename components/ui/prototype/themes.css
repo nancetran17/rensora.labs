@@ -198,3 +198,15 @@ body[data-theme]:not(.night) .todos.clear h1 { color: #3a2c22; }
 .floorview .bottom, .floorview .feedline, .floorview .tools, .floorview .hero, .floorview .asktop { z-index: 8; }
 body[data-theme] .floorview .bottom { transition: background var(--slow) var(--ease); padding: var(--s2) var(--s3); border-radius: var(--r-full); }
 body[data-theme] .floorview.moved .bottom { border-radius: var(--r-full); background: color-mix(in srgb, var(--bg) 72%, transparent); backdrop-filter: blur(10px); }
+/* suggestions never float over content: in the chat they're an inline list,
+   elsewhere they push content down instead of covering it */
+.chatask #suggest, .chatask form:focus-within #suggest { display: none; }
+#suggest, .asktop #suggest { position: static; width: auto; margin-top: var(--s2); box-shadow: none; }
+form:focus-within:has(#suggest) { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; }
+body[data-theme] form:focus-within:has(#suggest) { border-radius: var(--r-md); }
+form:focus-within #suggest { grid-column: 1 / -1; padding: var(--s1) 0 0; border: 0; border-top: 1px solid var(--line); border-radius: 0; background: none; }
+body[data-theme] form:focus-within #suggest, body[data-theme] form:focus-within #suggest button { background: none; color: inherit; }
+.chat .try { display: flex; flex-direction: column; align-items: flex-start; gap: var(--s1); }
+.chat .try small { color: var(--muted); margin-bottom: var(--s2); }
+body[data-theme] .chat .try button { padding: var(--s2) 0; font-size: var(--t-md); color: var(--ink); background: none; border: 0; text-align: left; }
+body[data-theme] .chat .try button:hover { color: var(--accent); background: none; text-decoration: underline; text-underline-offset: 4px; text-decoration-color: var(--line); }

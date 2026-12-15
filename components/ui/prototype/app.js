@@ -299,24 +299,36 @@ function view(a, n = 0) {
   panX = panY = 0;
   render();
 }
+const floorQs = () => [
+  "Where is P-006?",
+  "Who has 5W-12?",
+  "What’s next for RN B?",
+  "Uncovered beds",
+  attention,
+  sick,
+];
+// On the floor the ask box opens the chat column instead of a pop-over,
+// so nothing on the floor gets covered.
+function openChat() {
+  panel = "answer";
+  question = "";
+  answer = "";
+  render();
+  $(".chatask input")?.focus();
+}
 function askBar() {
   let qs =
     page === "Simulate"
       ? [float, sick, ed]
       : room
-        ? ["Who is assigned?", "Show room activity", attention]
-        : [
-            "Where is P-006?",
-            "Who has 5W-12?",
-            "What’s next for RN B?",
-            "Uncovered beds",
-            attention,
-            sick,
-          ];
+        ? []
+        : floorQs();
   return (
     '<form onsubmit="event.preventDefault();ask(this.q.value)">' +
     icon("activity") +
-    '<input name="q" autocomplete="off" aria-label="Ask Rensora" value="' +
+    '<input name="q" autocomplete="off" aria-label="Ask Rensora"' +
+    (onFloor() && !room && !chatting() ? ' onfocus="openChat()"' : "") +
+    ' value="' +
     (chatting() ? "" : esc(question)) +
     '" placeholder="' +
     (chatting()
@@ -328,7 +340,7 @@ function askBar() {
         : "Ask the floor anything…") +
     '"><button aria-label="Ask">' +
     icon("arrow-right") +
-    '</button><div id="suggest">' +
+    '</button>' + (qs.length ? '<div id="suggest">' : "<div hidden>") +
     qs
       .map(
         (q) =>
@@ -855,9 +867,14 @@ function sidebar() {
   if (panel === "answer")
     return (
       back("Ask Rensora") +
-      '<div class="chat"><div class="you">' + esc(question) + '</div><div class="rensora"><small>5 West · as of ' + clock(shift) + "</small>" +
-      answer +
-      '</div></div><div class="chatask">' + askBar() + "</div>"
+      (question
+        ? '<div class="chat"><div class="you">' + esc(question) + '</div><div class="rensora"><small>5 West · as of ' + clock(shift) + "</small>" +
+          answer +
+          "</div></div>"
+        : '<div class="chat"><div class="try"><small>Try asking</small>' +
+          floorQs().map((q) => '<button class="bare" onclick="ask(this.innerText)">' + q + "</button>").join("") +
+          "</div></div>") +
+      '<div class="chatask">' + askBar() + "</div>"
     );
   if (panel === "sources") return sourcesPanel();
   if (panel === "move")
@@ -2836,4 +2853,8 @@ document.addEventListener("dblclick", (e) => {
   panX = panY = 0;
   let m = document.querySelector(".stage .map");
   if (m) { m.style.transition = "transform var(--slow) var(--ease)"; placeMap(); setTimeout(() => (m.style.transition = ""), 400); }
+});
+// Esc closes the chat column
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && typeof chatting === "function" && chatting()) go("Floor");
 });
