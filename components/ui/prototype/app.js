@@ -2127,7 +2127,7 @@ const theme = (() => {
 if (theme) document.body.dataset.theme = theme;
 const brand = () =>
   theme
-    ? '<div class="brand" title="連空 · Connected Sky"><span class="mark">連空</span><span class="word">Rensora</span></div>'
+    ? '<div class="brand" title="Rensora Labs · Connected Sky"><img class="enso" src="brand/rensora-mark.svg" alt="" /><span class="word">Rensora</span></div>'
     : '<div class="brand"><span class="logo">' + icon("activity") + "</span>Rensora Labs</div>";
 function render() {
   dialog.close();

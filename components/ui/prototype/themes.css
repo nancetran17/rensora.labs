@@ -6,7 +6,9 @@ body[data-theme] {
 }
 body[data-theme] .mark { font: 300 21px Renso, "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif JP", serif; letter-spacing: 2px; color: var(--ink); }
 body[data-theme] .brand { font-size: 15px; font-weight: 400; letter-spacing: 3.5px; text-transform: uppercase; gap: 14px; }
-body[data-theme] .brand .word { color: var(--muted); }
+body[data-theme] .brand .word { color: var(--ink); }
+body[data-theme] .brand .enso { width: 34px; height: 34px; display: block; }
+@media (max-width: 1050px) { body[data-theme] .brand .enso { width: 28px; height: 28px; } }
 body[data-theme] header { background: var(--bg); border-color: var(--line); height: 64px; }
 body[data-theme] nav button { font-weight: 450; letter-spacing: .2px; }
 body[data-theme] nav .on { color: var(--ink); border-bottom-width: 1px; }
