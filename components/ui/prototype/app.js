@@ -2256,7 +2256,9 @@ function centerFilters() {
     a = document.querySelector(".floorview .hero .picker"),
     z = document.querySelector(".floorview .srctop .sources"),
     c = document.querySelector(".floorview .canvas");
-  if (!t || !a || !z || !c || innerWidth < 761) { if (t) t.style.left = t.style.width = t.style.translate = ""; return; }
+  if (!t || !a || !z || !c || innerWidth < 761) { if (t) t.style.left = t.style.width = t.style.translate = ""; let s0 = document.querySelector(".floorview .srctop"); if (s0) s0.style.right = s0.style.width = s0.style.justifyContent = ""; return; }
+  let st = z.closest(".srctop"), tr = document.querySelector(".floorview .timeline .track");
+  if (st && tr) { st.style.width = "auto"; st.style.justifyContent = "flex-end"; st.style.right = c.getBoundingClientRect().right - tr.getBoundingClientRect().right + "px"; }
   let mid = (a.getBoundingClientRect().right + z.getBoundingClientRect().left) / 2 - c.getBoundingClientRect().left;
   let tb = t.querySelector(".tabs");
   if (!tb) return;
