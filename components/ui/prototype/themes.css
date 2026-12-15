@@ -217,3 +217,5 @@ body[data-theme] .chat .try button:hover { color: var(--accent); background: non
   body[data-theme] .floorview .tools .hero .eyebrow { justify-content: center; }
 }
 body[data-theme] #toast { top: auto; bottom: 96px; }
+/* labels stay upright while the floor is twisted */
+.stage .map .pin, .stage .map .who { rotate: calc(var(--rz, 0deg) * -1); }

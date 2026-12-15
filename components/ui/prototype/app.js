@@ -273,7 +273,7 @@ function go(v) {
   panel = "";
   room = 0;
   zoom = 1;
-  panX = panY = 0;
+  panX = panY = rotZ = tilt = 0;
   question = "";
   hits = [];
   tv = null;
@@ -296,7 +296,7 @@ function view(a, n = 0) {
   room = a === "room" ? n : 0;
   if (a === "staff") nurse = n;
   zoom = 1;
-  panX = panY = 0;
+  panX = panY = rotZ = tilt = 0;
   render();
 }
 const floorQs = () => [
@@ -389,9 +389,7 @@ function map(content, r = false) {
   return (
     '<div class="map ' +
     (r ? "room" : "") +
-    '" style="transform:translate(' + panX + "px," + panY + "px) scale(" +
-    zoom +
-    ");--iz:" + Math.max(1 / zoom, 0.55) +
+    '" style="transform:' + mapTransform() + ";--iz:" + Math.max(1 / zoom, 0.55) + ";--rz:" + rotZ + "deg" +
     '">' +
     content +
     "</div>"
@@ -1151,7 +1149,7 @@ function compare() {
   room = 0;
   question = "";
   zoom = 1;
-  panX = panY = 0;
+  panX = panY = rotZ = tilt = 0;
   render();
 }
 function simulation(m) {
@@ -2200,7 +2198,7 @@ function render() {
     ? todoView()
     : ["Simulate", "Predict"].includes(page)
     ? simulationUI()
-    : '<div class="layout' + (onFloor() && !sideOpen() ? " full" : "") + (onFloor() && !room ? " floorview" : "") + (chatting() ? " chatleft" : "") + (panX || panY || zoom !== 1 ? " moved" : "") + '"><div class="canvas"><div class="asktop">' +
+    : '<div class="layout' + (onFloor() && !sideOpen() ? " full" : "") + (onFloor() && !room ? " floorview" : "") + (chatting() ? " chatleft" : "") + (viewMoved() ? " moved" : "") + '"><div class="canvas"><div class="asktop">' +
       (chatting() ? "" : askBar()) +
       '</div><div class="tools">' +
       (onFloor() && !room && panel !== "draft" ? hero() : group(
@@ -2241,7 +2239,7 @@ function render() {
         : '<div class="zoom">' +
           b(icon("plus"), "zoom=Math.min(1.6,zoom+.2);render()") +
           b(icon("minus"), "zoom=Math.max(.6,zoom-.2);render()") +
-          b(icon("maximize"), "zoom=1;panX=panY=0;render()") +
+          b(icon("maximize"), "zoom=1;panX=panY=rotZ=tilt=0;render()") +
           "</div>") +
       (onFloor() ? feedStrip() : "") +
       "</div></div>" +
@@ -2797,18 +2795,27 @@ function tick() {
 // ---- Look around the floor: drag to move it, scroll or pinch to zoom, double-click to reset ----
 let panX = 0,
   panY = 0,
+  rotZ = 0, // twist, degrees
+  tilt = 0, // lean back, degrees
   drag = null;
+const TMAX = 55;
+function mapTransform() {
+  return "translate(" + panX + "px," + panY + "px) perspective(1600px) rotateX(" + tilt + "deg) rotateZ(" + rotZ + "deg) scale(" + zoom + ")";
+}
+const viewMoved = () => !!(panX || panY || rotZ || tilt || zoom !== 1);
 const ZMIN = 0.6,
   ZMAX = 3;
 function placeMap() {
   let m = document.querySelector(".stage .map");
-  if (m) { m.style.transform = "translate(" + panX + "px," + panY + "px) scale(" + zoom + ")"; m.style.setProperty("--iz", Math.max(1 / zoom, 0.55)); }
-  document.querySelector(".layout")?.classList.toggle("moved", !!(panX || panY || zoom !== 1));
+  if (m) { m.style.transform = mapTransform(); m.style.setProperty("--iz", Math.max(1 / zoom, 0.55)); m.style.setProperty("--rz", rotZ + "deg"); }
+  document.querySelector(".layout")?.classList.toggle("moved", viewMoved());
 }
 document.addEventListener("pointerdown", (e) => {
   let st = e.target.closest(".stage");
-  if (!st || e.button !== 0 || e.target.closest("button, a, input")) return;
-  drag = { x: e.clientX, y: e.clientY, px: panX, py: panY, moved: false, id: e.pointerId };
+  if (!st || (e.button !== 0 && e.button !== 2) || e.target.closest("button, a, input")) return;
+  // plain drag moves the floor; right-drag (or Shift/Option + drag) twists and tilts it
+  let twist = e.button === 2 || e.shiftKey || e.altKey;
+  drag = { x: e.clientX, y: e.clientY, px: panX, py: panY, rz: rotZ, t: tilt, twist, moved: false, id: e.pointerId };
 });
 document.addEventListener("pointermove", (e) => {
   if (!drag || e.pointerId !== drag.id) return;
@@ -2817,9 +2824,37 @@ document.addEventListener("pointermove", (e) => {
   if (!drag.moved && Math.hypot(dx, dy) < 4) return;
   drag.moved = true;
   document.body.classList.add("panning");
-  panX = drag.px + dx;
-  panY = drag.py + dy;
+  if (drag.twist) {
+    rotZ = drag.rz + dx * 0.35;
+    tilt = Math.min(TMAX, Math.max(0, drag.t - dy * 0.25));
+  } else {
+    panX = drag.px + dx;
+    panY = drag.py + dy;
+  }
   placeMap();
+});
+document.addEventListener("contextmenu", (e) => { if (e.target.closest(".stage")) e.preventDefault(); });
+// Safari trackpad: two-finger rotate twists, pinch zooms
+let gest = null;
+document.addEventListener("gesturestart", (e) => { if (!e.target.closest?.(".stage, .canvas")) return; e.preventDefault(); gest = { rz: rotZ, z: zoom }; });
+document.addEventListener("gesturechange", (e) => {
+  if (!gest) return;
+  e.preventDefault();
+  rotZ = gest.rz + e.rotation;
+  zoom = Math.min(ZMAX, Math.max(ZMIN, gest.z * e.scale));
+  placeMap();
+});
+document.addEventListener("gestureend", () => (gest = null));
+// keys: ← → twist, ↑ ↓ tilt, 0 resets (when not typing)
+document.addEventListener("keydown", (e) => {
+  if (!document.querySelector(".stage .map") || e.target.closest?.("input, textarea, select")) return;
+  let k = { ArrowLeft: [-15, 0], ArrowRight: [15, 0], ArrowUp: [0, 8], ArrowDown: [0, -8] }[e.key];
+  if (e.key === "0") { rotZ = tilt = panX = panY = 0; zoom = 1; }
+  else if (k) { rotZ += k[0]; tilt = Math.min(TMAX, Math.max(0, tilt + k[1])); }
+  else return;
+  e.preventDefault();
+  let m = document.querySelector(".stage .map");
+  if (m) { m.style.transition = "transform var(--slow) var(--ease)"; placeMap(); setTimeout(() => (m.style.transition = ""), 400); }
 });
 document.addEventListener("pointerup", () => {
   if (drag && drag.moved) setTimeout(() => document.body.classList.remove("panning"), 0);
@@ -2850,7 +2885,7 @@ document.addEventListener(
 document.addEventListener("dblclick", (e) => {
   if (!e.target.closest(".stage") || e.target.closest("button")) return;
   zoom = 1;
-  panX = panY = 0;
+  panX = panY = rotZ = tilt = 0;
   let m = document.querySelector(".stage .map");
   if (m) { m.style.transition = "transform var(--slow) var(--ease)"; placeMap(); setTimeout(() => (m.style.transition = ""), 400); }
 });
