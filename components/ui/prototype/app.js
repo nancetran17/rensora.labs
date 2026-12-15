@@ -2618,10 +2618,12 @@ function placePicker() {
       '<button role="menuitem" class="' + (f[2] ? "on" : "off") + '" onclick="event.stopPropagation();pickFloor(' + !!f[2] + ')">' +
       "<span><b>" + f[0] + "</b>" + f[1] + "</span>" + (f[2] ? icon("check") : "<small>Not connected</small>") + "</button>").join("") + "</div>";
   let fl = pickB === 0 ? "Floor 5 · Med-Surg" : "Pick a floor";
+  let bm = picker === "b" ? menu : "", fm = picker === "f" ? menu : "";
   return '<span class="picker">' +
-    '<button class="pick" aria-haspopup="menu" aria-expanded="' + (picker === "b") + '" onclick="event.stopPropagation();picker=picker===\'b\'?null:\'b\';render()">' + buildings[pickB].name + icon("chevron-down") + "</button>" + '<span class="sep">·</span>' +
-    '<button class="pick" aria-haspopup="menu" aria-expanded="' + (picker === "f") + '" onclick="event.stopPropagation();picker=picker===\'f\'?null:\'f\';render()">' + fl + icon("chevron-down") + "</button>" +
-    menu + "</span>";
+    '<span class="pickwrap"><button class="pick" aria-haspopup="menu" aria-expanded="' + (picker === "b") + '" onclick="event.stopPropagation();picker=picker===\'b\'?null:\'b\';render()">' + buildings[pickB].name + icon("chevron-down") + "</button>" + bm + "</span>" +
+    '<span class="sep">·</span>' +
+    '<span class="pickwrap"><button class="pick" aria-haspopup="menu" aria-expanded="' + (picker === "f") + '" onclick="event.stopPropagation();picker=picker===\'f\'?null:\'f\';render()">' + fl + icon("chevron-down") + "</button>" + fm + "</span>" +
+    "</span>";
 }
 function pickFloor(ok) {
   picker = null;

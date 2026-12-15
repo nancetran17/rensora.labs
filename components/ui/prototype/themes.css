@@ -259,3 +259,4 @@ body[data-theme] .hero .pickmenu button:hover { background: color-mix(in srgb, v
 .hero .pickmenu button svg { width: 15px; height: 15px; }
 .hero .pickmenu button.off { color: var(--muted); }
 .hero .pickmenu small { font-size: var(--t-xs); color: var(--muted); }
+.hero .pickwrap { position: relative; display: inline-flex; }
