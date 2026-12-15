@@ -1672,6 +1672,185 @@ function pinned() {
     "</button></div>"
   );
 }
+// Profile → Connections (demo). Never asks for or stores a password; state lives in localStorage.
+const conns = [
+    { id: "gmail", name: "Gmail", ch: "email", ic: "mail", idp: "Google", field: "Email address", ph: "kim.lee.demo@gmail.com",
+      reads: ["Subject, sender and text of messages in your inbox", "Read only: we never send, delete or archive mail"] },
+    { id: "outlook", name: "Outlook", ch: "email", ic: "inbox", idp: "Microsoft", field: "Work email", ph: "k.lee@5west-demo.org",
+      reads: ["Subject, sender and text of messages in your inbox", "Your calendar for this shift (huddles, meetings)", "Read only: we never send or delete mail"] },
+    { id: "epic", name: "Epic", ch: "ehr", ic: "database", idp: "Epic (demo sandbox)", field: "Epic user ID", ph: "KLEE01",
+      reads: ["In Basket messages addressed to you", "Orders and results for patients assigned to you this shift", "Read only: nothing is written back to the chart"] },
+    { id: "cerner", name: "Cerner", ch: "ehr", ic: "hospital", idp: "Cerner (demo sandbox)", field: "Cerner username", ph: "klee",
+      reads: ["Message Center items addressed to you", "Orders and results for patients assigned to you this shift", "Read only: nothing is written back to the chart"] },
+    { id: "audio", name: "Ambient audio capture", ch: "voice", ic: "mic", idp: "Capture app (demo)", field: "Badge or device ID", ph: "BADGE-0417",
+      reads: ["Short text transcripts of what you say to the device (e.g. “pain meds given”)", "Only while capture is switched on; raw audio is never stored", "Used to suggest and close to-dos, always with the quote as proof"] },
+    { id: "texting", name: "Hospital texting", ch: "sms", ic: "message-square-text", idp: "Secure texting (demo)", field: "Work phone or extension", ph: "x4417",
+      reads: ["Secure messages sent to you or your unit group", "Your on-call and availability status", "Read only: we never send texts for you"] },
+  ],
+  channels = {
+    floor: ["Floor", "layers"],
+    self: ["My notes", "notebook-pen"],
+    ehr: ["EHR", "database"],
+    email: ["Email", "mail"],
+    sms: ["Texting", "message-square-text"],
+    voice: ["Audio", "mic"],
+  },
+  // Synthetic to-dos. [channel, priority, title, detail, from, evidence?]
+  todos = [
+    ["floor", "urgent", "Reassess pain, Room 06", "Overdue since 1:50 AM after PRN dose", "Rensora floor agent"],
+    ["ehr", "urgent", "Acknowledge critical potassium, Room 12", "K+ 3.0 mmol/L resulted 2:02 AM", "EHR result"],
+    ["sms", "urgent", "Pick up heparin drip for Room 09", "Ready at pharmacy window, needed by 2:30 AM", "Pharmacy · secure text"],
+    ["ehr", "routine", "Co-sign insulin order, Room 14", "Sliding scale changed by night resident", "EHR In Basket"],
+    ["voice", "routine", "Document PRN dose, Room 06", "Hydromorphone 0.5 mg IV", "Said at bedside", "Captured 1:38 AM: “pain meds given to six”"],
+    ["voice", "routine", "Call family back, Room 03", "Daughter asked for an update after rounds", "Said at bedside"],
+    ["sms", "routine", "Answer charge nurse: take next admit?", "ED holding a bed for 5 West", "Charge RN · secure text"],
+    ["email", "routine", "Confirm Thursday shift swap", "Staffing office needs a yes by 9 AM", "Staffing office · email"],
+    ["self", "routine", "Restock pumps at Station C", "Two IV pumps out for cleaning", "Note to self"],
+    ["email", "low", "Finish fall-prevention module", "Due Friday", "Nurse educator · email"],
+  ];
+let linkedConns = JSON.parse(localStorage.getItem("rensora-connections") || "{}"),
+  cx = null,
+  todoDone = [];
+const isOn = (id) => !!linkedConns[id],
+  chOn = (ch) => !conns.some((c) => c.ch === ch) || conns.some((c) => c.ch === ch && isOn(c.id)),
+  connOf = (id) => conns.find((c) => c.id === id),
+  demoNote = '<p class="demo">' + icon("info") + "<span><b>Demo connections, synthetic data.</b> No real account is contacted and we never ask for a password.</span></p>";
+function saveConns() {
+  localStorage.setItem("rensora-connections", JSON.stringify(linkedConns));
+}
+function profilePanel() {
+  cx = null;
+  let who = profile ? profile.persona : "Not set up yet";
+  modal(
+    "Profile",
+    '<div class="me"><span class="avatar">' +
+      (profile ? profile.persona.split(" ").map((w) => w[0]).join("") : "NK") +
+      "</span><span><b>" + who + "</b><small>5 West · Med–Surg</small></span>" +
+      b(icon("settings-2") + "Change setup", "startSetup()", "bare") +
+      "</div>" +
+      sub("Connections") +
+      demoNote +
+      '<ul class="conns" aria-label="Connections">' +
+      conns
+        .map((c) => {
+          let on = linkedConns[c.id];
+          return (
+            '<li><span class="avatar">' + icon(c.ic) + "</span><span><b>" + c.name + "</b><small>" +
+            (on ? '<i class="dot"></i>Connected as ' + esc(on.acct) : "Not connected") +
+            "</small></span>" +
+            (on
+              ? '<button class="bare" onclick="disconnect(\'' + c.id + '\')" aria-label="Disconnect ' + c.name + '">Disconnect</button>'
+              : '<button onclick="connect(\'' + c.id + '\')" aria-label="Connect ' + c.name + '">Connect</button>') +
+            "</li>"
+          );
+        })
+        .join("") +
+      "</ul>",
+  );
+}
+function connect(id) {
+  cx = { id, step: 1, acct: "" };
+  connStep();
+}
+function connStep() {
+  let c = connOf(cx.id),
+    head = '<div class="idp">' + icon(c.ic) + "<span>Sign in with <b>" + c.idp + "</b></span></div>";
+  if (cx.step === 1) {
+    modal(
+      "Connect " + c.name,
+      head + demoNote +
+        '<label class="field">' + c.field +
+        '<input id="acct" autocomplete="off" spellcheck="false" placeholder="' + c.ph +
+        '" value="' + esc(cx.acct) + '" oninput="cx.acct=this.value" onkeydown="if(event.key===\'Enter\')connNext()"></label>' +
+        '<p class="hint">' + icon("lock") + "Demo sign-in: there is no password step. Any made-up " + c.field.toLowerCase() + " works.</p>" +
+        row(b("Back", "profilePanel()", "bare"), b("Continue" + icon("arrow-right"), "connNext()", "green")),
+    );
+    $("#acct").focus();
+  } else if (cx.step === 2) {
+    modal(
+      "Allow access?",
+      head +
+        p("<b>Rensora Labs (demo)</b> would like to read the following for <b>" + esc(cx.acct) + "</b>:") +
+        '<ul class="perms">' + c.reads.map((r) => "<li>" + icon("check") + r + "</li>").join("") + "</ul>" +
+        '<p class="hint">' + icon("eye") + "Items from " + c.name + " will appear in your To-Do list. Disconnect any time from your profile.</p>" +
+        row(b("Cancel", "profilePanel()", "bare"), b("Allow", "connAllow()", "green")),
+    );
+  } else {
+    modal("Connecting…", head + '<p class="hint" role="status">' + icon("loader") + "Signing in to " + c.idp + " (simulated)…</p>");
+  }
+}
+function connNext() {
+  cx.acct = (cx.acct || "").trim() || connOf(cx.id).ph;
+  cx.step = 2;
+  connStep();
+}
+function connAllow() {
+  let id = cx.id;
+  cx.step = 3;
+  connStep();
+  setTimeout(() => {
+    linkedConns[id] = { acct: cx ? cx.acct : connOf(id).ph, at: new Date().toISOString() };
+    saveConns();
+    render();
+    profilePanel();
+    toast(connOf(id).name + " connected (demo). Its items now show in To-Do.");
+  }, 700);
+}
+function disconnect(id) {
+  delete linkedConns[id];
+  saveConns();
+  render();
+  profilePanel();
+  toast(connOf(id).name + " disconnected. Its items are hidden from To-Do.");
+}
+function todoUI() {
+  let rank = { stat: 0, urgent: 1, routine: 2, low: 3 },
+    shown = todos
+      .map((t, i) => [t, i])
+      .filter(([t]) => chOn(t[0]))
+      .sort((a, b) => (todoDone.includes(a[1]) - todoDone.includes(b[1])) || rank[a[0][1]] - rank[b[0][1]]),
+    hidden = Object.keys(channels).filter((ch) => !chOn(ch) && todos.some((t) => t[0] === ch)),
+    open = shown.filter(([, i]) => !todoDone.includes(i)).length;
+  return (
+    '<section class="todo" aria-labelledby="todo-title"><div class="row"><h1 id="todo-title">To-Do</h1>' +
+    tag('<i class="dot"></i> Demo · synthetic data') +
+    "</div>" +
+    p(open + " open · urgent first. Items come from the floor, your notes and any sources you connect.") +
+    '<div class="chips" aria-label="Sources">' +
+    Object.keys(channels)
+      .map((ch) => {
+        let on = chOn(ch),
+          via = conns.filter((c) => c.ch === ch && isOn(c.id)).map((c) => c.name).join(", ");
+        return '<span class="chip' + (on ? " on" : "") + '">' + icon(channels[ch][1]) + channels[ch][0] +
+          (via ? " · " + via : "") + (on ? "" : " · off") + "</span>";
+      })
+      .join("") +
+    "</div>" +
+    '<ul class="todos" aria-live="polite">' +
+    shown
+      .map(([t, i]) => {
+        let d = todoDone.includes(i),
+          via = conns.filter((c) => c.ch === t[0] && isOn(c.id)).map((c) => c.name).join(" / ");
+        return (
+          '<li class="' + t[1] + (d ? " done" : "") + '"><button class="check bare" role="checkbox" aria-checked="' + d +
+          '" aria-label="Mark done: ' + t[2] + '" onclick="todoDone=todoDone.includes(' + i + ")?todoDone.filter(v=>v!==" + i +
+          "):[...todoDone," + i + '];render()">' + icon(d ? "square-check" : "square") + "</button><span><b>" + t[2] +
+          "</b><small>" + t[3] + "</small>" +
+          (t[5] ? '<small class="ev">' + icon("audio-lines") + t[5] + "</small>" : "") +
+          '</span><span class="src">' + icon(channels[t[0]][1]) + t[4] + (via ? " · " + via : "") +
+          (t[1] === "urgent" ? '<em>Urgent</em>' : "") + "</span></li>"
+        );
+      })
+      .join("") +
+    "</ul>" +
+    (hidden.length
+      ? '<div class="hidden-note">' + icon("unplug") + "<span>" +
+        hidden.map((ch) => todos.filter((t) => t[0] === ch).length + " from " + channels[ch][0]).join(", ") +
+        " hidden because no source is connected.</span>" + b("Connect sources", "profilePanel()") + "</div>"
+      : "") +
+    "</section>"
+  );
+}
 function render() {
   dialog.close();
   if (setup) {
@@ -1688,12 +1867,13 @@ function render() {
     '<div class="brand"><span class="logo">' +
     icon("activity") +
     "</span>Rensora Labs</div><nav>" +
-    ["Floor", "Predict", "Simulate", "Team", "Handoff"]
+    ["Floor", "To-Do", "Predict", "Simulate", "Team", "Handoff"]
       .map((v, i) =>
         b(
           icon(
             [
               "layers",
+              "list-todo",
               "chart-no-axes-combined",
               "git-fork",
               "users",
@@ -1716,13 +1896,15 @@ function render() {
         "toggleDay()",
         "bare time",
       ) +
-        '<button class="avatar" aria-label="Profile: ' +
-        (profile ? profile.persona : "Set up") +
-        ' (change setup)" onclick="startSetup()">' +
+        '<button class="avatar" aria-haspopup="dialog" aria-label="Profile and connections' +
+        (profile ? ": " + profile.persona : "") +
+        '" onclick="profilePanel()">' +
         (profile ? profile.persona.split(" ").map((w) => w[0]).join("") : "NK") +
         "</button>",
     );
-  $("main").innerHTML = ["Simulate", "Predict"].includes(page)
+  $("main").innerHTML = page === "To-Do"
+    ? todoUI()
+    : ["Simulate", "Predict"].includes(page)
     ? simulationUI()
     : '<div class="layout"><div class="canvas"><div class="tools">' +
       group(
