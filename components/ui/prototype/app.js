@@ -2117,22 +2117,29 @@ function disconnect(id) {
   profilePanel();
   toast(connOf(id).name + " disconnected. Its items are hidden from To-Do.");
 }
+// V2 rebrand preview: ?theme=sand|plan|sora (remembered), ?theme=off to go back
+const theme = (() => {
+  const q = new URLSearchParams(location.search).get("theme");
+  if (q) localStorage.setItem("rensora-theme", q === "off" ? "" : q);
+  return localStorage.getItem("rensora-theme") || "";
+})();
+if (theme) document.body.dataset.theme = theme;
+const brand = () =>
+  theme
+    ? '<div class="brand" title="連空 · Connected Sky"><span class="mark">連空</span><span class="word">Rensora</span></div>'
+    : '<div class="brand"><span class="logo">' + icon("activity") + "</span>Rensora Labs</div>";
 function render() {
   dialog.close();
   if (setup) {
     $("header").innerHTML =
-      '<div class="brand"><span class="logo">' +
-      icon("activity") +
-      "</span>Rensora Labs</div>" +
+      brand() +
       tag("Setup · step " + (setup.step + 1) + " of 3");
     $("main").innerHTML = onboarding();
     lucide.createIcons();
     return;
   }
   $("header").innerHTML =
-    '<div class="brand"><span class="logo">' +
-    icon("activity") +
-    "</span>Rensora Labs</div><nav>" +
+    brand() + "<nav>" +
     ["Floor", "To-Do", "Predict", "Simulate", "Team", "Handoff"]
       .map((v, i) =>
         b(
