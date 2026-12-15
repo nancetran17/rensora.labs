@@ -260,3 +260,13 @@ body[data-theme] .hero .pickmenu button:hover { background: color-mix(in srgb, v
 .hero .pickmenu button.off { color: var(--muted); }
 .hero .pickmenu small { font-size: var(--t-xs); color: var(--muted); }
 .hero .pickwrap { position: relative; display: inline-flex; }
+/* breathing room under the top bar */
+@media (min-width: 761px) {
+  body[data-theme] .floorview .asktop { padding-top: var(--s7, 48px); }
+  body[data-theme] .floorview .tools { padding-top: var(--s7, 48px); }
+  body[data-theme] .floorview .asktop .hero { margin-bottom: var(--s5, 24px); }
+}
+/* while chatting, the canvas is narrower: filters sit under the building/floor picker */
+@media (min-width: 761px) {
+  body[data-theme] .floorview.chatleft .tools { left: 3%; translate: 0 0; align-items: flex-start; padding-top: calc(var(--s7, 48px) + 44px); }
+}
