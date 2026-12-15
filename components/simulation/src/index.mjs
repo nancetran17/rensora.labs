@@ -159,15 +159,50 @@ export function simulate({ scenario = 'night', seed = 1 } = {}) {
   }
 
   // ---- order and apply to ground truth
-  raw.sort((a, b) => a.t - b.t || a.type.localeCompare(b.type));
+  const byTime = (a, b) => a.t - b.t || a.type.localeCompare(b.type);
+  raw.sort(byTime);
+  // Follow-up events for new admits draw from their own stream, so adding them never
+  // shifts the random sequence behind the rest of the shift (same seed, same shift).
+  const admitRand = rng((seed ^ 0x5a17ad) >>> 0);
   const events = [];
-  for (const e of raw) {
+  for (let i = 0; i < raw.length; i++) {
+    const e = raw[i];
     applyTruth(state, e);
     if (e.type === 'admit' && !e.bedId) continue; // no clean bed available, admit is held
+    if (e.type === 'admit') {
+      const { assign, vitals } = admitFollowUps(state, e, cfg.minutes, admitRand);
+      // the assignment lands right after the admit, so a second admit in the same minute sees it
+      raw.splice(i + 1, raw.length, ...(assign ? [assign] : []), ...[...raw.slice(i + 1), ...vitals].sort(byTime));
+    }
     events.push({ id: `E-${events.length + 1}`, t: e.t, type: e.type, bedId: e.bedId ?? null, patientId: e.patientId ?? null, nurseId: e.nurseId ?? null, payload: stripUndefined(e.payload) });
   }
   state.t = cfg.minutes;
   return { floor, events, truth: { deteriorations, artifacts, final: state } };
+}
+
+/**
+ * When an admit lands in a bed: assign the bedside nurse at that bed's station with the lightest
+ * current load (keeping everyone at 6 or fewer patients), take vitals on arrival, then keep
+ * the same cadence as everyone else (q60 for acuity >= 3, q120 otherwise) until shift end.
+ */
+function admitFollowUps(s, e, minutes, rand) {
+  const bed = s.beds.find((b) => b.id === e.bedId);
+  const load = (n) => n.assignedBedIds.filter((id) => id !== bed.id).length;
+  const bedside = s.nurses.filter((n) => n.role === 'bedside' && load(n) < 6);
+  const lightest = (list) => list.reduce((best, n) => (!best || load(n) < load(best) ? n : best), null);
+  // if the bed is still on a nurse's list (from a discharged patient) and moving it would leave
+  // that nurse under 3 patients, the bed stays with them
+  const holder = bedside.find((n) => n.assignedBedIds.includes(bed.id) && load(n) < 3);
+  const nurse = holder ?? lightest(bedside.filter((n) => n.station === bed.station)) ?? lightest(bedside);
+  const assign = nurse ? { t: e.t, type: 'nurse_assign', nurseId: nurse.id, bedId: bed.id, payload: {} } : null;
+
+  const p = e.payload.patient;
+  const every = p.acuity >= 3 ? 60 : 120;
+  const vitals = [];
+  for (let t = e.t; t < minutes; t += every) {
+    vitals.push({ t, type: 'vitals', patientId: p.id, bedId: bed.id, payload: { vitals: vitalsAt(p.vitals, t, undefined, rand) } });
+  }
+  return { assign, vitals };
 }
 
 function stripUndefined(o) {
