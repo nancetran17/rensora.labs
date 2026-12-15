@@ -5,6 +5,7 @@
 //   Agents suggest, humans approve: every task is emitted with status 'suggested' and a dueT
 //   (todo tasks may later be re-emitted as 'done' with evidence, see todos.mjs).
 //   Optional: shiftStart = minutes after midnight the shift began (default 7 PM), used to read "by 4 AM".
+import { createTodos } from './todos.mjs';
 
 // Minutes from creation until a task counts as overdue, by priority.
 const DUE_IN = { stat: 15, urgent: 30, routine: 120, low: 240 };
@@ -195,6 +196,7 @@ export function createAgents({ floor, shiftStart }) {
     return `${head}: ${bits.join(', ')}. ${action}`;
   }
   const balancer = createLoadBalancer({ floor, assignee, bedside: () => Object.values(nurses).filter((x) => x.role === 'bedside' && onDuty(x)) });
+  const todos = createTodos({ floor, assignee, shiftStart });
   // Every task leaves here as a suggestion with a due time, whichever helper made it.
   const finish = (list) => list.map((tk) => ({ ...tk, status: tk.status ?? 'suggested', dueT: tk.dueT ?? tk.t + DUE_IN[tk.priority] }));
 
@@ -204,7 +206,10 @@ export function createAgents({ floor, shiftStart }) {
 
   function route(e) {
     balancer.track(e);
+    todos.onEvent(e);
     switch (e.type) {
+      case 'message':
+        return todos.onMessage(e, () => `T-${++n}`);
       case 'nurse_assign':
         if (e.bedId && e.nurseId) cover(e.bedId, e.nurseId);
         return [];
