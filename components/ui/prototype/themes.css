@@ -155,3 +155,17 @@ body.night select { background-color: var(--paper); color: var(--ink); }
   body[data-theme] .floorview .asktop { width: calc(100% - var(--s6)); bottom: 72px; }
   body[data-theme] .floorview .bottom { left: var(--s4); right: var(--s4); }
 }
+
+/* To-Do zero: the cleared list opens onto a landscape (the reward, like inbox zero) */
+.zero { position: fixed; inset: 64px 0 0 0; z-index: 0; overflow: hidden; animation: zero-in 1.2s var(--ease); }
+.zero svg { width: 100%; height: 100%; display: block; }
+.zero-words { position: absolute; left: 50%; top: 30%; translate: -50% 0; text-align: center; color: #f6f3ec; }
+body:not(.night) .zero-words { color: #3a2c22; }
+body[data-theme] .zero-words h2 { font-weight: 300; font-size: 44px; letter-spacing: .02em; }
+body[data-theme] .zero-words p { color: inherit; opacity: .75; font-size: var(--t-md); margin-top: var(--s2); }
+.todos.clear { position: relative; z-index: 1; }
+.todos.clear .todo-list, .todos.clear > .row p, .todos.clear .hidden-note, .todos.clear .todo-done { display: none; }
+body[data-theme] .todos.clear { border: 0; }
+body[data-theme] .todos.clear h1, body[data-theme].night .todos.clear .todo-done summary { color: #f6f3ec; }
+body[data-theme]:not(.night) .todos.clear h1 { color: #3a2c22; }
+@keyframes zero-in { from { opacity: 0; transform: scale(1.03); } to { opacity: 1; transform: none; } }

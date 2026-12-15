@@ -2396,7 +2396,8 @@ function todoView() {
     soon = (todoNow() + 60) % 1440,
     hm = (m) => num(Math.floor(((todoStart() + m) % 1440) / 60)) + ":" + num((todoStart() + m) % 60);
   return (
-    '<section class="todos" aria-labelledby="todo-title"><div class="row"><h1 id="todo-title">To-Do</h1>' +
+    (open.length || todoAdding ? "" : zeroScene()) +
+    '<section class="todos' + (open.length || todoAdding ? "" : " clear") + '" aria-labelledby="todo-title"><div class="row"><h1 id="todo-title">To-Do</h1>' +
     '<label class="group"><span class="sr">Nurse</span><select aria-label="Nurse" onchange="todoNurse=+this.value;todoAdding=false;render()">' +
     names
       .map(
@@ -2417,7 +2418,7 @@ function todoView() {
         '" /><button>Add</button></form>'
       : "") +
     '<ul class="todo-list" aria-live="polite">' +
-    (open.length ? open.map(todoRow).join("") : '<li class="empty">All done. Nice work.</li>') +
+    (open.length ? open.map(todoRow).join("") : "") +
     "</ul>" +
     '<details class="todo-done"' +
     (todoOpenDone ? " open" : "") +
@@ -2430,6 +2431,56 @@ function todoView() {
     "</ul></details>" +
     todoHiddenNote() +
     "</section>"
+  );
+}
+// To-Do zero: when the list is empty the page opens onto a quiet landscape, the reward for a cleared list.
+// Painted in code (no photos): layered ridges, mist, grain. Night is an indigo lake with one vermilion canoe;
+// day is warm sand hills with a vermilion sun and one walker on the ridge.
+function zeroScene() {
+  let W = 1600, H = 900, seed = todoNurse * 7 + (day ? 3 : 11),
+    rnd = (i) => { let x = Math.sin(i * 127.1 + seed * 311.7) * 43758.5453; return x - Math.floor(x); },
+    ridge = (base, amp, k, wav) => {
+      let p = "M0 " + H + " L0 " + base;
+      for (let x = 0; x <= W; x += 20) {
+        let y = base - amp * (0.55 * Math.sin(x / wav + k) + 0.3 * Math.sin(x / (wav * 0.37) + k * 2.1) + 0.15 * Math.sin(x / (wav * 0.13) + k * 3.7));
+        p += " L" + x + " " + y.toFixed(1);
+      }
+      return p + " L" + W + " " + (H + 60) + " L0 " + (H + 60) + " Z";
+    },
+    night = !day,
+    sky = night ? ["#0c1322", "#16223d", "#2a3a5e"] : ["#efe2cc", "#e9d3b0", "#f3ebdd"],
+    layers = night
+      ? [["#2b3c63", 430, 70, 230], ["#22325a", 480, 80, 170], ["#1a2849", 530, 60, 260], ["#131f3a", 575, 40, 140]]
+      : [["#dcc7a6", 440, 70, 230], ["#cdb08a", 500, 75, 170], ["#bc9670", 560, 55, 260], ["#a07a56", 640, 35, 140]],
+    stars = night
+      ? Array.from({ length: 60 }, (_, i) => '<circle cx="' + (rnd(i) * W).toFixed(0) + '" cy="' + (rnd(i + 99) * 360).toFixed(0) + '" r="' + (rnd(i + 7) * 1.3 + 0.3).toFixed(2) + '" fill="#fff" opacity="' + (rnd(i + 3) * 0.6 + 0.2).toFixed(2) + '"/>').join("")
+      : "",
+    body = night
+      ? '<circle cx="1180" cy="190" r="160" fill="url(#glow)"/><circle cx="1180" cy="190" r="30" fill="#f3ead8" opacity=".92"/>'
+      : '<circle cx="1120" cy="260" r="220" fill="url(#glow)"/><circle cx="1120" cy="260" r="44" fill="#c4553a"/>',
+    water = night
+      ? '<rect x="0" y="610" width="' + W + '" height="290" fill="url(#lake)"/>' +
+        '<g opacity=".5">' + Array.from({ length: 14 }, (_, i) => '<rect x="' + (200 + rnd(i + 40) * 1200).toFixed(0) + '" y="' + (630 + i * 18) + '" width="' + (40 + rnd(i + 60) * 180).toFixed(0) + '" height="1.2" fill="#8fa3c8" opacity=".35"/>').join("") + "</g>" +
+        Array.from({ length: 9 }, (_, i) => '<rect x="' + (1180 - 14 - rnd(i + 80) * 26).toFixed(0) + '" y="' + (628 + i * 15) + '" width="' + (28 + rnd(i + 90) * 30).toFixed(0) + '" height="2" rx="1" fill="#f3ead8" opacity="' + (0.35 - i * 0.03).toFixed(2) + '"/>').join("") +
+        '<g transform="translate(760 700)"><path d="M-34 0 Q0 10 34 0 L28 6 Q0 13 -28 6 Z" fill="#d65a3e"/><path d="M-2 -1 L1 -16 L4 -1 Z" fill="#0c1322"/><circle cx="1" cy="-18" r="3" fill="#0c1322"/>' +
+        '<path d="M34 3 Q90 6 170 3" stroke="#8fa3c8" stroke-width="1" fill="none" opacity=".45"/></g>'
+      : '<rect x="0" y="690" width="' + W + '" height="260" fill="url(#field)"/>' +
+        Array.from({ length: 16 }, (_, i) => '<path d="M0 ' + (705 + i * 13) + ' Q800 ' + (695 + i * 13) + " " + W + " " + (708 + i * 13) + '" stroke="#7d5c40" stroke-width=".8" fill="none" opacity="' + (0.08 + i * 0.012).toFixed(3) + '"/>').join("") +
+        '<g transform="translate(905 ' + (545 - 60 * (0.55 * Math.sin(905 / 260 + 3) + 0.3 * Math.sin(905 / 96.2 + 6.3) + 0.15 * Math.sin(905 / 33.8 + 11.1)) - 2).toFixed(0) + ')"><rect x="-2" y="-14" width="4" height="12" rx="2" fill="#3a2c22"/><circle cy="-17" r="3" fill="#3a2c22"/><rect x="-3" y="-12" width="6" height="7" rx="2" fill="#c4553a"/></g>';
+  return (
+    '<div class="zero" aria-hidden="true"><svg viewBox="0 0 ' + W + " " + H + '" preserveAspectRatio="xMidYMid slice">' +
+    '<defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="' + sky[0] + '"/><stop offset=".55" stop-color="' + sky[1] + '"/><stop offset="1" stop-color="' + sky[2] + '"/></linearGradient>' +
+    '<radialGradient id="glow"><stop offset="0" stop-color="' + (night ? "#f3ead8" : "#c4553a") + '" stop-opacity="' + (night ? ".16" : ".14") + '"/><stop offset="1" stop-color="' + (night ? "#f3ead8" : "#c4553a") + '" stop-opacity="0"/></radialGradient>' +
+    '<linearGradient id="field" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#cfb18c"/><stop offset="1" stop-color="#b8966f"/></linearGradient>' +
+    '<linearGradient id="lake" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1d2b4d"/><stop offset="1" stop-color="#0c1322"/></linearGradient>' +
+    '<linearGradient id="mist" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="' + sky[2] + '" stop-opacity="0"/><stop offset="1" stop-color="' + sky[2] + '" stop-opacity=".55"/></linearGradient>' +
+    '<filter id="grain"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" stitchTiles="stitch"/><feColorMatrix values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 .09 0"/><feComposite in2="SourceGraphic" operator="in"/></filter>' +
+    '<filter id="soft"><feTurbulence type="fractalNoise" baseFrequency=".012 .04" numOctaves="3" seed="' + seed + '"/><feDisplacementMap in="SourceGraphic" scale="14"/></filter></defs>' +
+    '<rect width="' + W + '" height="' + H + '" fill="url(#sky)"/>' + stars + body +
+    layers.map(([c, base, amp, wav], i) => '<path filter="url(#soft)" d="' + ridge(base, amp, rnd(i + 20) * 6, wav) + '" fill="' + c + '"/>' + '<rect x="0" y="' + (base - 10) + '" width="' + W + '" height="' + (H - base) + '" fill="url(#mist)" opacity="' + (0.5 - i * 0.12).toFixed(2) + '"/>').join("") +
+    water +
+    '<rect width="' + W + '" height="' + H + '" filter="url(#grain)" fill="#fff"/>' +
+    '</svg><div class="zero-words"><h2>All clear.</h2><p>' + esc(names[todoNurse].split(" ")[0]) + "’s list is done" + (day ? ". Enjoy the quiet." : " for now. Take a breath.") + "</p></div></div>"
   );
 }
 // Channels with no connected source are hidden from To-Do; say so, with a way to connect.
