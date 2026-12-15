@@ -2598,8 +2598,7 @@ function hero() {
     line = line.replace("<em>", '<em class="calm">');
   return (
     '<div class="hero"><div class="eyebrow">' + (tv == null ? '<i class="pulse"></i>' : "") +
-    "5 West · Med-Surg · " + when + '</div><p class="sub">' +
-    filled + " of " + rooms.length + " beds full · " + on + " nurses on</p></div>"
+    "5 West · Med-Surg · " + when + "</div></div>"
   );
 }
 // What happened / is scheduled during the shift, for the timeline under the map.

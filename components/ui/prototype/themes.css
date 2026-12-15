@@ -221,5 +221,5 @@ body[data-theme] #toast { top: auto; bottom: 96px; }
 .stage .map .pin, .stage .map .who { rotate: calc(var(--rz, 0deg) * -1); }
 /* status sits above the ask box, larger */
 body[data-theme] .floorview .asktop .hero { margin: 0 0 var(--s4); }
-body[data-theme] .floorview .asktop .hero .eyebrow { font-size: var(--t-sm); }
+body[data-theme] .floorview .asktop .hero .eyebrow { font-size: var(--t-md); color: var(--ink); gap: var(--s2); }
 body[data-theme] .floorview .asktop .hero .sub { font-size: var(--t-lg); color: var(--ink); font-weight: 300; margin-top: var(--s2); }
