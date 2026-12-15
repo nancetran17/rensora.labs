@@ -2868,6 +2868,12 @@ document.addEventListener(
     let st = e.target.closest(".stage, .canvas");
     if (!st || !document.querySelector(".stage .map") || e.target.closest("aside, form, .tools, .bottom")) return;
     e.preventDefault();
+    // trackpad: two-finger swipe sideways twists the floor (pinch still zooms)
+    if (!e.ctrlKey && Math.abs(e.deltaX) > Math.abs(e.deltaY)) {
+      rotZ -= e.deltaX * 0.25;
+      placeMap();
+      return;
+    }
     let m = document.querySelector(".stage .map"),
       r = m.getBoundingClientRect(),
       cx = e.clientX - (r.left + r.width / 2),
