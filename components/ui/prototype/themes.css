@@ -303,3 +303,4 @@ body[data-theme] .floorview .srctop .sources { align-self: center; }
     background: var(--soft); border-radius: var(--r-full); padding: 3px var(--s4); min-height: 38px; box-sizing: border-box; display: inline-flex; align-items: center; }
   body[data-theme] .floorview .srctop .sources:hover { background: var(--soft); color: var(--ink); filter: brightness(1.15); }
 }
+body[data-theme] .floorview .hero .picker { gap: var(--s4); }

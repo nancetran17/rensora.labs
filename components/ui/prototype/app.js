@@ -2639,7 +2639,6 @@ function placePicker() {
   let bm = picker === "b" ? menu : "", fm = picker === "f" ? menu : "";
   return '<span class="picker">' +
     '<span class="pickwrap"><button class="pick" aria-haspopup="menu" aria-expanded="' + (picker === "b") + '" onclick="event.stopPropagation();picker=picker===\'b\'?null:\'b\';render()">' + buildings[pickB].name + icon("chevron-down") + "</button>" + bm + "</span>" +
-    '<span class="sep">·</span>' +
     '<span class="pickwrap"><button class="pick" aria-haspopup="menu" aria-expanded="' + (picker === "f") + '" onclick="event.stopPropagation();picker=picker===\'f\'?null:\'f\';render()">' + fl + icon("chevron-down") + "</button>" + fm + "</span>" +
     "</span>";
 }
