@@ -1,6 +1,6 @@
 # Contracts
 
-**Version 1.0** (proposed lock: Dec 19 2026). After the lock, changes are additive only (new optional fields,
+**Version 1.1** (1.0 locked Dec 15 2026; 1.1 adds messages and to-dos). After the lock, changes are additive only (new optional fields,
 new event types) unless the DRI signs off on a breaking change.
 
 The shared language between stations. If two stations agree on these shapes, either one can be rewritten
@@ -31,6 +31,7 @@ The shared language between stations. If two stations agree on these shapes, eit
 | `nurse_absent` | `{ reason }` (uses `nurseId`; a sick call. Their beds need a new nurse) |
 | `nurse_arrive` | `{ nurse }` (full nurse object, e.g. a float nurse; `float: true`) |
 | `order` | `{ kind, item, taskId? }` kind = `lab` / `pharmacy` / `supply` / `transport` / `consult` |
+| `message` | `{ channel, from, text, re? }` channel = `self` / `email` / `sms` / `chat` / `voice` / `video` / `ehr`. Anything a nurse receives, sends to themselves, or says that a capture tool picked up. `nurseId` = whose inbox. `re` = a taskId the message is about (e.g. a captured "done") |
 | `task_action` | `{ taskId, action, by, note? }` action = `approve` / `decline` / `done` / `reassign` (`nurseId` = new assignee on reassign). `by` = staff id or `"system"` |
 
 ## Rules that come with v1
@@ -39,6 +40,10 @@ The shared language between stations. If two stations agree on these shapes, eit
   event moves a task to `approved`, `declined`, or `done`. No station changes a task's status on its own.
 - **Every action is logged.** The event stream is the audit log: replaying it from minute 0 rebuilds the
   floor and every decision, in order.
+- **To-dos can close themselves, with proof.** Tasks of kind `todo` (made from `message` events, with
+  `channel` and `sourceEventId`) are the one exception to "only humans move status": an agent may re-emit the
+  same task id with `status: "done"` and a plain-language `evidence` line when a later message or capture shows
+  the work happened. Clinical suggestions (every other kind) still need a human.
 - **Absent nurses keep no beds.** After `nurse_absent`, the twin marks the nurse `status: "absent"` and their
   beds stay unassigned until a `nurse_assign` (or `task_action` reassign) covers them.
 
