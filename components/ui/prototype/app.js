@@ -1702,11 +1702,18 @@ function simulationUI() {
     "</div>"
   );
 }
+let nightT = null;
 function toggleDay() {
+  if (!day && liveT != null) nightT = liveT;
   moved = -1;
   decline = false;
   day = !day;
   shift = day ? 670 : live ? live.shift : 1240;
+  // the live feed jumps to the other shift: day joins the late-morning discharge rush, night rejoins its stream
+  if (liveT != null) {
+    liveT = day ? 600 : nightT ?? liveT;
+    if (!day) nightT = null;
+  }
   go("Floor");
 }
 const personas = [
@@ -2432,7 +2439,7 @@ function todoHiddenNote() {
 // Synthetic feeds stand in for room + hallway cameras, inventory, EHR and audio. Nothing real is connected.
 const onFloor = () => page === "Floor",
   sideOpen = () => !!(panel || room || layer === "Needs Attention"),
-  shiftStart = () => (live ? live.start : day ? 420 : 1140),
+  shiftStart = () => (day ? 420 : live ? live.start : 1140),
   viewT = () => (tv == null ? (liveT == null ? shift : liveT) : tv),
   liveEdge = () => (liveT == null ? shift : liveT),
   feedClock = () => (tv == null ? "Live · " + clock(Math.floor(viewT())) : "Replay · " + clock(Math.floor(tv))),
@@ -2546,7 +2553,7 @@ function picture() {
     html += attentionList()
       .slice(0, layer === "Needs Attention" ? 12 : 4)
       .map((n) => {
-        let hot = live ? live.alerts[n].priority === "stat" : n === 6 && !day;
+        let hot = day ? false : live ? live.alerts[n]?.priority === "stat" : n === 6;
         return spot(...coords(n), hot ? "red" : "") + pin(...coords(n), num(n) + " · " + issue(n), "view('room'," + n + ")", (hot ? "hot" : "warm") + (fresh.has(n) ? " fresh" : ""));
       })
       .join("");
@@ -2594,7 +2601,7 @@ function caption(text) {
 function tick() {
   let step = (SPEED * TICK) / 1000,
     start = shiftStart(),
-    end = live ? live.shift : start + 720;
+    end = live && !day ? live.shift : start + 720;
   liveT += step;
   if (liveT > end) liveT = start; // the synthetic feed loops back to the start of the shift
   if (tv != null) {
