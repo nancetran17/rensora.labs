@@ -98,9 +98,9 @@ function sampleTickets(t) {
       pulls.push({
         number: ++pr, title: `[${dept}] ${req}`, state: 'open', draft: false, merged_at: null, html_url: null, created_at: iso(h), updated_at: iso(h),
         body: `Ticket #${n} · **${agent}** in the **${dept}** department. Closes #${n}\n\n**Agent's note:**\n\n> ${{
-          ui: 'Overdue tasks now get an orange edge and an "overdue 12m" tag on the bed card; colors pass contrast on the dark floor.',
-          agents: 'Repeat pages for the same patient inside 10 minutes fold into the first alert; recall unchanged, alert precision up.',
-          simulation: 'Day shift now writes 6 to 9 discharge orders between 10:00 and 12:00, seeded, so the rush is the same every run.',
+          ui: 'What changed: Overdue tasks now show an orange edge and an "overdue 12m" tag on each bed card.\n> Check the contrast on the dark floor in the preview.',
+          agents: 'What changed: Nurses get one page per patient instead of repeats within 10 minutes.\n> Recall is unchanged and alert precision went up.',
+          simulation: 'What changed: The day shift now has a discharge rush between 10:00 and noon, the same every run.\n> Look at the day-shift task list around 10:30.',
         }[dept]}\n`,
         labels: ['needs-review', `station:${dept}`, `agent:${agent}`].map((name) => ({ name })), head: { ref: `agent/${agent}/${dept}/ticket-${n}`, sha: 'sample' }, base: { ref: 'staging' }, user: { login: 'github-actions[bot]' },
       });
@@ -108,9 +108,16 @@ function sampleTickets(t) {
   }
   pulls.push({
     number: 59, title: '[codex] improve agents (+3.2)', state: 'open', draft: false, merged_at: null, html_url: null, created_at: iso(8), updated_at: iso(8),
-    body: "Automated improvement attempt by **codex** on the **agents** station.\n\n**Agent's note:**\n\n> Weigh respiratory rate with SpO2 before raising a rapid-assessment task.\n",
+    body: "Automated improvement attempt by **codex** on the **agents** station.\n\n**Agent's note:**\n\n> What changed: Rapid-assessment alerts now need breathing rate and oxygen to agree, so fewer false alarms.\n> Should move alert_precision.\n",
     labels: ['needs-review', 'station:agents', 'agent:codex'].map((name) => ({ name })), head: { ref: 'agent/codex/agents/789', sha: 'sample' }, base: { ref: 'staging' }, user: { login: 'github-actions[bot]' },
   });
   const release = { ahead: 2, behind: 0, commits: [{ sha: 'a1', message: '[agents] Batch med-pass tasks by station (#58)' }, { sha: 'b2', message: '[ui] Room drawer shows the last 3 vitals (#57)' }] };
-  return { tickets, pulls, previews: [61], release };
+  // Approved work: the change log. Staging tickets are not published yet; live/done ones are.
+  const merged = T.filter(([, , , , st]) => ['staging', 'live', 'done'].includes(st)).map(([n, dept, agent, req, st, h], i) => ({
+    number: 40 + i, title: `[${dept}] ${req}`, state: 'closed', draft: false, html_url: null, created_at: iso(h + 2), updated_at: iso(h), merged_at: iso(h + 0.5),
+    body: `Closes #${n}\n\n**Agent's note:**\n\n> What changed: ${req}.\n`, labels: [`station:${dept}`, `agent:${agent}`].map((name) => ({ name })),
+    head: { ref: `agent/${agent}/${dept}/ticket-${n}`, sha: 'sample' }, base: { ref: 'staging' }, user: { login: 'github-actions[bot]' },
+    merge_commit_sha: st === 'staging' ? (dept === 'agents' ? 'a1' : 'b2') : `m${i}`,
+  }));
+  return { tickets, pulls, merged, previews: [61], release };
 }

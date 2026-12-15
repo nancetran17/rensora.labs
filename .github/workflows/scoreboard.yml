@@ -44,6 +44,7 @@ jobs:
           mkdir -p out
           gh api "repos/$GITHUB_REPOSITORY/issues?labels=feedback&state=open&per_page=100" > out/issues.json || echo '[]' > out/issues.json
           gh api "repos/$GITHUB_REPOSITORY/pulls?state=open&per_page=100" > out/pulls.json || echo '[]' > out/pulls.json
+          gh api "repos/$GITHUB_REPOSITORY/pulls?state=closed&sort=updated&direction=desc&per_page=60" > out/merged.json || echo '[]' > out/merged.json
           gh api "repos/$GITHUB_REPOSITORY/issues?labels=ticket&state=all&sort=updated&per_page=100" > out/tickets.json || echo '[]' > out/tickets.json
       - name: Build prototype previews for PRs waiting on review
         # Only branches in this repo (agent ticket branches), never forks. Files are copied, not run.
@@ -65,7 +66,7 @@ jobs:
         run: |
           node factory/assemble.mjs --scenario night --seed 1 || true
           node factory/dashboard.mjs --rows "$RUNNER_TEMP/fd/rows" --out site --no-score \
-            --issues out/issues.json --pulls out/pulls.json --tickets out/tickets.json --assembly dist/run.json \
+            --issues out/issues.json --pulls out/pulls.json --merged out/merged.json --tickets out/tickets.json --assembly dist/run.json \
             --previews site/previews
           mkdir -p site/floor && cp dist/index.html site/floor/index.html
           mkdir -p site/prototype && cp -r components/ui/prototype/. site/prototype/

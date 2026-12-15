@@ -63,6 +63,19 @@
   "sites": {
     "production": "https://rensoralabs.com",
     "staging": "https://staging.rensoralabs.com",
-    "control": "https://control.rensoralabs.com"
-  }
+    "control": "https://control.rensoralabs.com",
+    "stagingVercel": "https://rensoralabs-app-git-staging-nance-trans-projects.vercel.app"
+  },
+  "screens": [
+    {
+      "name": "app",
+      "path": "/",
+      "label": "App"
+    },
+    {
+      "name": "live",
+      "path": "/live/",
+      "label": "Live floor (real pipeline)"
+    }
+  ]
 }

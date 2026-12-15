@@ -3,7 +3,8 @@
 // opened straight from disk or served from GitHub Pages.
 //   npm run dashboard                         -> scores the repo now, adds a local row, builds out/dashboard/index.html
 //   node factory/dashboard.mjs --rows data/rows --out site --no-score   (CI)
-//       [--issues issues.json] [--pulls pulls.json] [--tickets tickets.json] [--previews site/previews] [--assembly dist/run.json]
+//       [--issues issues.json] [--pulls pulls.json] [--merged closed-pulls.json] [--tickets tickets.json]
+//       [--previews site/previews] [--assembly dist/run.json]
 //   node factory/dashboard.mjs --sample --out out/preview   -> preview filled with clearly-labeled sample data
 import { readFileSync, writeFileSync, mkdirSync, existsSync, readdirSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
@@ -35,12 +36,15 @@ let data = {
   repo: process.env.GITHUB_REPOSITORY || 'nancetran17/rensora.labs',
   components: registry.components,
   sites: registry.sites || {},
+  screens: registry.screens || [],
   history,
   feedback: normalizeFeedback(readJson(arg('--issues'), [])),
   openPRs: pulls.map((p) => ({ number: p.number, title: p.title, url: p.html_url, ref: p.head.ref, createdAt: p.created_at })),
   // Tickets and the review queue use GitHub's own shapes (slimmed), so the page can refresh them live.
   tickets: readJson(arg('--tickets'), []).filter((i) => !i.pull_request).map(slimIssue),
   pulls: allPulls.map(slimPull),
+  // Recently merged PRs: the change log (what changed, per department, and whether it's on staging or live).
+  merged: readJson(arg('--merged'), []).filter((p) => p.merged_at).map(slimPull),
   previews,
   assembly: readJson(arg('--assembly'), null),
   sample: false,

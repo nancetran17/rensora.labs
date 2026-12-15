@@ -23,4 +23,5 @@ Your job, in one run:
 3. Run `npm test` and `npm run score -- {{component}}`. If the score did not go up, or tests fail,
    try a different idea or revert your change. Never game the scorecard.
 4. Do not commit, push, or open a PR. The factory measures your change and does that for you.
-5. Finish with 1 to 3 sentences: what you changed and which metric it should move.
+5. Finish with a line that starts `What changed:` and says, in plain English for someone who doesn't read code,
+   what is different now (no file or function names). Then one sentence on which metric it should move.
