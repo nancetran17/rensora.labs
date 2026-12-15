@@ -279,3 +279,10 @@ body[data-theme] .hero .pickmenu button:hover { background: color-mix(in srgb, v
 }
 @media (max-width: 760px) { .floorview .srctop { top: var(--s4); } }
 body[data-theme] .floorview .srctop .sources { align-self: center; }
+/* thirds: the sources read like the picker, so left / centre / right carry equal weight */
+@media (min-width: 761px) {
+  body[data-theme] .floorview .srctop { right: 3%; width: 30%; justify-content: flex-end; pointer-events: none; }
+  body[data-theme] .floorview .srctop .sources { pointer-events: auto; font-size: var(--t-md); letter-spacing: var(--track-caps); text-transform: uppercase; color: var(--ink); padding: 4px 8px; gap: var(--s2); }
+  body[data-theme] .floorview .srctop .sources .dot { width: 6px; height: 6px; }
+  body[data-theme] .floorview .asktop .hero .eyebrow { max-width: 30vw; flex-wrap: nowrap; white-space: nowrap; }
+}
