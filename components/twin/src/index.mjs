@@ -23,7 +23,7 @@ function createState(initialFloor) {
   const nurses = new Map(s.nurses.map((n) => [n.id, n]));
   const nurseByBed = new Map();
   for (const n of s.nurses) for (const b of n.assignedBedIds) nurseByBed.set(b, n);
-  // NOTE: when nurse_assign gets handled, keep nurseByBed in sync with assignedBedIds.
+  // nurseByBed is kept in sync with assignedBedIds by nurse_assign / nurse_absent / nurse_arrive.
 
   function step(e) {
     s.t = Math.max(s.t, e.t);
@@ -56,7 +56,7 @@ function createState(initialFloor) {
       }
       case 'nurse_assign': {
         // A bed has exactly one nurse: take it off everyone else, then give it to the new nurse.
-        const n = s.nurses.find((x) => x.id === e.nurseId);
+        const n = nurses.get(e.nurseId);
         if (!n || !e.bedId) break;
         for (const other of s.nurses) {
           if (other !== n && other.assignedBedIds.includes(e.bedId)) {
@@ -64,14 +64,39 @@ function createState(initialFloor) {
           }
         }
         if (!n.assignedBedIds.includes(e.bedId)) n.assignedBedIds.push(e.bedId);
+        nurseByBed.set(e.bedId, n);
         break;
       }
       case 'bed_status': {
         // e.g. a dirty bed (left by a discharge) becomes clean once housekeeping finishes.
-        const b = bed(e.bedId);
+        const b = beds.get(e.bedId);
         if (b && e.payload && e.payload.status) b.status = e.payload.status;
         break;
       }
+      case 'nurse_absent': {
+        // Sick call: the nurse stays on the roster as absent and keeps no beds,
+        // so those beds show as uncovered until someone is assigned.
+        const n = nurses.get(e.nurseId);
+        if (!n) break;
+        for (const b of n.assignedBedIds) if (nurseByBed.get(b) === n) nurseByBed.delete(b);
+        n.status = 'absent';
+        n.assignedBedIds = [];
+        break;
+      }
+      case 'nurse_arrive': {
+        // A nurse joins mid-shift (e.g. a float). Keep the nurse object as sent, including float: true.
+        const incoming = e.payload && e.payload.nurse;
+        if (!incoming || !incoming.id) break;
+        const n = clone(incoming);
+        if (!Array.isArray(n.assignedBedIds)) n.assignedBedIds = [];
+        const i = s.nurses.findIndex((x) => x.id === n.id);
+        if (i >= 0) s.nurses[i] = n; else s.nurses.push(n);
+        nurses.set(n.id, n);
+        for (const [b, owner] of nurseByBed) if (owner.id === n.id) nurseByBed.delete(b);
+        for (const b of n.assignedBedIds) nurseByBed.set(b, n);
+        break;
+      }
+      // order, message and task_action events don't change floor state; they fall through to default.
       default:
         break;
     }
