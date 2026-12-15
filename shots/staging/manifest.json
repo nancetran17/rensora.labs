@@ -1,0 +1,20 @@
+{
+  "url": "https://rensoralabs-app-git-staging-nance-trans-projects.vercel.app",
+  "sha": "30e3c2ecd4adc4b374c4f1bd526aece086a8cc66",
+  "ts": "2026-12-15T00:55:07.536Z",
+  "locked": false,
+  "shots": [
+    {
+      "name": "app",
+      "label": "App",
+      "path": "/",
+      "status": 200
+    },
+    {
+      "name": "live",
+      "label": "Live floor (real pipeline)",
+      "path": "/live/",
+      "status": 200
+    }
+  ]
+}
