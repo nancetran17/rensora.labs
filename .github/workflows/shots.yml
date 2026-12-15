@@ -1,0 +1,128 @@
+# Screenshots of the app's key screens every time Vercel finishes a deploy of the product (rensora.labs-app):
+#   a PR's preview -> shots/pr-<n>/   staging -> shots/staging/   production (main) -> shots/production/
+# Stored on the factory-data branch; the control room shows them on review cards, and next to staging
+# for before/after. PRs also get a comment with the pictures.
+# Vercel sends GitHub a "vercel.deployment.success" event after each deploy, which triggers this (only once this
+# file is on main). The control-room project is skipped. Run it by hand from Actions → Screenshots too.
+# Private previews: turn off Vercel Deployment Protection for the app project, or add the secret
+# VERCEL_AUTOMATION_BYPASS_SECRET (Vercel → Settings → Deployment Protection → Protection Bypass for Automation).
+name: Screenshots
+on:
+  repository_dispatch:
+    types: [vercel.deployment.success]
+  workflow_dispatch:
+    inputs:
+      url: { description: "Site to shoot (e.g. a Vercel preview URL)", required: true }
+      sha: { description: "Commit it was built from (finds staging / production / the PR)", required: true }
+
+permissions:
+  contents: write
+  pull-requests: write
+  deployments: read
+
+concurrency:
+  group: shots-${{ github.event.client_payload.git.sha || inputs.sha }}
+  cancel-in-progress: true
+
+jobs:
+  shoot:
+    if: >-
+      github.event_name == 'workflow_dispatch' || (
+      !contains(github.event.client_payload.project.name, 'control') &&
+      !contains(github.event.client_payload.project.name, 'developer'))
+    runs-on: ubuntu-latest
+    steps:
+      # Our own scripts from the default branch; the deployed site is only visited in a browser, never run here.
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Which deploy is this?
+        id: key
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ github.event.client_payload.git.sha || inputs.sha }}
+        run: |
+          KEY=""; PR=""
+          for b in staging main; do
+            head=$(gh api "repos/$GITHUB_REPOSITORY/branches/$b" --jq .commit.sha 2>/dev/null || true)
+            if [ "$head" = "$SHA" ]; then KEY=$([ "$b" = main ] && echo production || echo staging); break; fi
+          done
+          if [ -z "$KEY" ]; then
+            PR=$(gh api "repos/$GITHUB_REPOSITORY/commits/$SHA/pulls" --jq '[.[] | select(.state=="open")][0].number // empty' 2>/dev/null || true)
+            [ -n "$PR" ] && KEY="pr-$PR"
+          fi
+          echo "key=$KEY" >> "$GITHUB_OUTPUT"; echo "pr=$PR" >> "$GITHUB_OUTPUT"
+          echo "deploy of $SHA -> ${KEY:-nothing to shoot}"
+      - name: Install a browser
+        if: steps.key.outputs.key != ''
+        run: |
+          npm i --no-save --no-package-lock playwright@1
+          npx playwright install --with-deps chromium
+      - name: Take screenshots
+        id: shoot
+        if: steps.key.outputs.key != ''
+        env:
+          URL: ${{ github.event.client_payload.url || inputs.url }}
+          SHA: ${{ github.event.client_payload.git.sha || inputs.sha }}
+          KEY: ${{ steps.key.outputs.key }}
+          VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
+        run: |
+          set +e
+          case "$URL" in http*) ;; *) URL="https://$URL" ;; esac
+          node factory/shots.mjs --url "$URL" --out "out/shots/$KEY" --sha "$SHA"
+          code=$?
+          if [ "$code" = 3 ]; then
+            echo "::warning::Vercel kept $URL private, so no screenshots (the control room still learns the URL). Turn off Deployment Protection for the app project or add VERCEL_AUTOMATION_BYPASS_SECRET."
+            echo "locked=true" >> "$GITHUB_OUTPUT"; code=0
+          fi
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          exit $code
+      - name: Save to factory-data
+        if: steps.key.outputs.key != '' && steps.shoot.outputs.code == '0'
+        env:
+          KEY: ${{ steps.key.outputs.key }}
+        run: |
+          git config --global user.name "rensora-factory"
+          git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          FD="$RUNNER_TEMP/factory-data"
+          for attempt in 1 2 3 4 5; do
+            rm -rf "$FD"; git worktree prune
+            git fetch -q origin factory-data && git worktree add -q --detach "$FD" FETCH_HEAD || { echo "::warning::no factory-data branch yet"; exit 0; }
+            rm -rf "$FD/shots/$KEY" && mkdir -p "$FD/shots/$KEY" && cp "out/shots/$KEY"/* "$FD/shots/$KEY/"
+            if (cd "$FD" && git add shots && git commit -qm "factory: screenshots for $KEY" && git push -q origin HEAD:refs/heads/factory-data); then
+              echo "screenshots pushed"; exit 0
+            fi
+            sleep $((attempt * 4))
+          done
+          echo "::warning::could not push screenshots"
+      - name: Show them on the PR
+        if: steps.key.outputs.pr != '' && steps.shoot.outputs.code == '0' && steps.shoot.outputs.locked != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ steps.key.outputs.pr }}
+          KEY: ${{ steps.key.outputs.key }}
+          SHA: ${{ github.event.client_payload.git.sha || inputs.sha }}
+          URL: ${{ github.event.client_payload.url || inputs.url }}
+        run: |
+          case "$URL" in http*) ;; *) URL="https://$URL" ;; esac
+          export RAW="https://raw.githubusercontent.com/$GITHUB_REPOSITORY/factory-data/shots"
+          {
+            echo "### 📸 What this change looks like"
+            echo
+            echo "Taken from [the preview]($URL) at \`${SHA:0:7}\`. Left: staging now. Right: this change."
+            echo
+            echo "| Screen | Staging now | This change |"
+            echo "|---|---|---|"
+            node -e '
+              const m = require(process.argv[1]);
+              for (const s of m.shots) console.log(`| ${s.label} | <img src="${process.env.RAW}/staging/${s.name}.png" width="380"> | <img src="${process.env.RAW}/${process.env.KEY}/${s.name}.png?v=${process.env.SHA.slice(0, 7)}" width="380"> |`);
+            ' "$PWD/out/shots/$KEY/manifest.json"
+            echo
+            echo "<!-- factory-shots -->"
+          } > out/shots-comment.md
+          id=$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments?per_page=100" --jq '[.[] | select(.body | contains("<!-- factory-shots -->"))][0].id // empty')
+          if [ -n "$id" ]; then gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$id" -F body=@out/shots-comment.md >/dev/null
+          else gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" -F body=@out/shots-comment.md >/dev/null; fi

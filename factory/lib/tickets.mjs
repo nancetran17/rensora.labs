@@ -68,6 +68,7 @@ export function slimPull(p) {
     number: p.number, title: p.title, body: (p.body || '').slice(0, 6000), state: p.state, draft: !!p.draft, merged_at: p.merged_at || null,
     labels: labelNames(p).map((name) => ({ name })), html_url: p.html_url, created_at: p.created_at, updated_at: p.updated_at,
     head: { ref: p.head?.ref, sha: p.head?.sha }, base: { ref: p.base?.ref }, user: { login: p.user?.login },
+    merge_commit_sha: p.merged_at ? p.merge_commit_sha || null : null,
   };
 }
 

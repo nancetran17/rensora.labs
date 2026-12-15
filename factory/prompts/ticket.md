@@ -17,5 +17,7 @@ Read `AGENTS.md` and `{{path}}/AGENTS.md` first. {{extra}}
 2. Stay inside `{{path}}/`. Don't edit `eval/`, `contracts/`, `factory/`, or `.github/`.
 3. Run `npm test` before you finish. It must pass.
 4. Do not commit, push, or open a PR. The factory does that and sends it to review.
-5. Finish with 1 to 3 plain sentences for the DRI: what you changed and anything they should check in the preview.
+5. Finish with a line that starts `What changed:` and says, in plain English for someone who doesn't read code,
+   what a person using the app will notice (no file or function names). Then 1 or 2 sentences on anything
+   the DRI should check in the preview.
    If the request is unclear or impossible, change nothing and ask one specific question instead.

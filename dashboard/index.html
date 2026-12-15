@@ -173,11 +173,82 @@
   .next { position: sticky; bottom: 0; background: var(--surface-1); border-top: 1px solid var(--border); padding: 12px 18px; display: grid; gap: 8px; }
   .next textarea { min-height: 70px; }
   .kbd { font-size: 11px; color: var(--text-secondary); }
+
+  /* tabs: work desk vs the running sites */
+  .tabs { display: inline-flex; gap: 2px; background: var(--surface-2); border-radius: 8px; padding: 2px; margin-left: 8px; }
+  .tabs button { border: 0; background: transparent; padding: 5px 12px; border-radius: 6px; }
+  .tabs button[aria-selected="true"] { background: var(--surface-3); box-shadow: inset 0 0 0 1px var(--border); font-weight: 600; }
+  .seg { display: inline-flex; gap: 2px; background: var(--surface-2); border-radius: 7px; padding: 2px; }
+  .seg button { border: 0; background: transparent; padding: 3px 10px; border-radius: 5px; font-size: 12.5px; }
+  .seg button[aria-pressed="true"] { background: var(--surface-3); box-shadow: inset 0 0 0 1px var(--border); font-weight: 600; }
+  .seg button[disabled] { opacity: .4; }
+
+  /* viewer: the app itself, in the panel */
+  .viewer { display: grid; grid-template-rows: auto 1fr; gap: 8px; min-height: 0; }
+  .vbar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: 12.5px; }
+  .vbar select { width: auto; padding: 3px 6px; font-size: 12.5px; }
+  .vbar .vurl { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 380px; }
+  .vbar .btn, .vbar button { font-size: 12.5px; padding: 3px 9px; }
+  .vstage { position: relative; min-height: 0; display: grid; gap: 10px; }
+  .vstage.two { grid-template-columns: 1fr 1fr; }
+  .pane { display: grid; grid-template-rows: auto 1fr; gap: 4px; min-height: 0; min-width: 0; }
+  .pane .plabel { font-size: 12px; color: var(--text-secondary); display: flex; gap: 6px; align-items: center; }
+  .fbox { position: relative; overflow: hidden; background: #0b0b0b; border: 1px solid var(--border); border-radius: 8px; min-height: 0; height: 100%; }
+  .fbox iframe { position: absolute; top: 0; left: 0; border: 0; transform-origin: 0 0; background: #fff; }
+  .fbox.phone, .fbox.tablet { background: repeating-linear-gradient(45deg, #121212 0 10px, #161616 10px 20px); }
+  .wipe .after { clip-path: inset(0 0 0 var(--cut, 50%)); }
+  .wipe .divider { position: absolute; top: 0; bottom: 0; left: var(--cut, 50%); width: 2px; background: #fff; box-shadow: 0 0 0 1px rgba(0,0,0,.5); pointer-events: none; z-index: 2; }
+  .wipe .wtag { position: absolute; top: 8px; z-index: 3; background: rgba(17,17,17,.85); border: 1px solid var(--border); border-radius: 99px; padding: 1px 9px; font-size: 11.5px; pointer-events: none; }
+  .wslider { width: 100%; margin: 0; accent-color: #fff; }
+  .locked { background: var(--surface-2); border: 1px dashed var(--border); border-radius: 8px; padding: 14px 16px; display: grid; gap: 8px; align-content: start; overflow: auto; height: 100%; }
+  .locked p { margin: 0; color: var(--text-secondary); font-size: 13px; }
+  .locked ol { margin: 4px 0 0; padding-left: 18px; font-size: 13px; color: var(--text-secondary); }
+  .locked details summary { cursor: pointer; font-size: 13px; }
+  .shots { display: grid; gap: 12px; overflow: auto; align-content: start; }
+  .shotrow { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .shotrow .sl { grid-column: 1 / -1; font-size: 12px; color: var(--text-secondary); }
+  .shot { margin: 0; display: grid; gap: 3px; }
+  .shot img { width: 100%; border-radius: 6px; border: 1px solid var(--border); background: #0b0b0b; display: block; }
+  .shot figcaption { font-size: 11.5px; color: var(--text-secondary); }
+  .shotrow:not(:has(figure)) { display: none; }
+  .shots:not(:has(figure))::before { content: "No screenshots yet. They appear a few minutes after Vercel finishes a deploy."; color: var(--text-secondary); font-size: 13px; }
+  .thumbs { display: flex; gap: 6px; overflow: hidden; }
+  .thumbs button { padding: 0; border: 1px solid var(--border); border-radius: 6px; overflow: hidden; background: #0b0b0b; line-height: 0; }
+  .thumbs img { height: 84px; width: auto; display: block; }
+  .rwhat { font-size: 13px; }
+  .rwhat b { font-weight: 600; }
+  dialog.drawer.wide { width: min(1320px, 98vw); }
+  .drawer .see { height: min(64vh, 720px); display: grid; }
+
+  /* staging & production view */
+  #view-site { padding: 10px 28px 20px; display: grid; grid-template-columns: 1fr 300px; gap: 16px; height: max(560px, calc(100vh - 80px)); }
+  @media (max-width: 1000px) { #view-site { grid-template-columns: 1fr; height: auto; } #view-site .viewer { height: 75vh; } }
+  #view-site[hidden], main[hidden] { display: none; }
+  .side { display: grid; gap: 12px; align-content: start; overflow: auto; }
+  .side section { padding: 12px 14px; }
+  .side .li { font-size: 13px; padding: 6px 0; border-bottom: 1px solid var(--border); }
+  .side .li:last-child { border-bottom: 0; }
+
+  /* change log */
+  .chips { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
+  .chips button { font-size: 12px; padding: 2px 10px; border-radius: 99px; }
+  .chips button[aria-pressed="true"] { background: var(--surface-3); border-color: var(--text-secondary); font-weight: 600; }
+  .log { display: grid; }
+  .lrow { display: grid; grid-template-columns: 124px 1fr auto auto; gap: 12px; align-items: center; padding: 8px 4px; border-bottom: 1px solid var(--border); border-radius: 6px; }
+  .lrow:last-child { border-bottom: 0; }
+  .lrow[data-act] { cursor: pointer; } .lrow[data-act]:hover { background: var(--surface-2); }
+  .lrow .when { color: var(--text-secondary); font-size: 12px; }
+  .lrow .lt { font-size: 13px; }
+  .lrow img { height: 40px; border-radius: 4px; border: 1px solid var(--border); display: block; }
 </style>
 </head>
 <body>
 <header>
   <h1>Rensora agent factory · control room</h1>
+  <nav class="tabs" role="tablist" aria-label="Views">
+    <button role="tab" data-view="work" aria-selected="true">Work</button>
+    <button role="tab" data-view="site" aria-selected="false">Staging &amp; production</button>
+  </nav>
   <span class="meta" id="meta"></span>
   <span class="spacer"></span>
   <span class="conn" id="conn"><span class="dot"></span><span id="conn-t">not connected</span></span>
@@ -186,7 +257,7 @@
   <button class="primary" id="new-ticket">＋ New ticket</button>
 </header>
 <div id="banner"></div>
-<main>
+<main id="view-work">
   <section aria-labelledby="h-release">
     <h2 id="h-release">Release <span class="sub">· approved work goes to staging for you and the team; publish when you're happy and customers see it.</span></h2>
     <div id="release"></div>
@@ -201,6 +272,12 @@
     <h2 id="h-depts">Departments <span class="sub">· every request is a ticket. Click one to see what happened and type the next prompt.</span>
       <label class="toggle"><input type="checkbox" id="show-done"> show done</label></h2>
     <div class="depts" id="depts"></div>
+  </section>
+
+  <section aria-labelledby="h-log">
+    <h2 id="h-log">Change log <span class="sub">· every approved change, newest first: what changed, and whether it's on staging or live.</span></h2>
+    <div class="chips" id="log-chips"></div>
+    <div class="log" id="log"></div>
   </section>
 
   <section aria-labelledby="h-needs" id="needs-sec">
@@ -241,6 +318,21 @@
     <div class="chart-wrap" id="chart"></div>
   </section>
 </main>
+
+<div id="view-site" hidden>
+  <div class="viewer" id="site-viewer"></div>
+  <div class="side">
+    <section aria-labelledby="h-unpub">
+      <h2 id="h-unpub">On staging, not published yet</h2>
+      <div id="unpub"></div>
+      <div style="margin-top:10px"><button class="primary" data-act="publish" id="site-publish">Publish to rensoralabs.com</button></div>
+    </section>
+    <section aria-labelledby="h-recent">
+      <h2 id="h-recent">Latest changes</h2>
+      <div id="recent"></div>
+    </section>
+  </div>
+</div>
 
 <dialog id="fb-dialog">
   <form method="dialog" id="fb-form">
@@ -582,25 +674,232 @@ function deltaOf(p) {
 }
 function prDept(p) { return labelVal(p, 'station') || (pullTicket(p) && deptOf(pullTicket(p))) || (/^agent\/[^/]+\/([^/]+)/.exec(p.head?.ref || '') || [])[1] || ''; }
 function previewUrl(p) { const v = PREVIEWS.get(p.number); return typeof v === 'string' ? v : v ? `./previews/pr-${p.number}/` : null; }
-// Preview of the app for a PR: Vercel's preview deployment of the product project (reported to GitHub as a
-// non-production deployment; the control-room project is skipped), else the Pages copy at ./previews/pr-<n>/.
-async function vercelPreview(p) {
-  if (!p.head?.sha) return null;
-  const deps = await api(repoApi(`/deployments?sha=${p.head.sha}&per_page=20`));
-  for (const d of deps.filter((x) => !/production|control|developer/i.test(x.environment || ''))) {
-    const st = await api(repoApi(`/deployments/${d.id}/statuses?per_page=1`));
-    if (st[0]?.state === 'success' && st[0].environment_url) return st[0].environment_url;
-  }
-  return null;
+// Where a PR's version of the app runs. Vercel's bot comments on every PR with the preview link (its comment carries
+// the links as base64 JSON after "[vc]:"); the Screenshots workflow also saves the URL with its pictures.
+async function vercelFromComments(p) {
+  try {
+    const cs = await api(repoApi(`/issues/${p.number}/comments?per_page=100`));
+    const c = cs.filter((x) => x.user?.login === 'vercel[bot]').pop();
+    const m = /\[vc\]: #[^:\s]*:([A-Za-z0-9+/=]+)/.exec(c?.body || '');
+    if (!m) return null;
+    const meta = JSON.parse(atob(m[1]));
+    const pj = (meta.projects || []).find((x) => !/control|developer/i.test(x.name || '') && x.previewUrl && !/IGNORED|FAILED|CANCELED|SKIPPED/i.test(x.nextCommitStatus || ''));
+    return pj ? (/^https?:/.test(pj.previewUrl) ? pj.previewUrl : `https://${pj.previewUrl}`) : null;
+  } catch { return null; }
+}
+async function findPreview(p) {
+  if (typeof PREVIEWS.get(p.number) === 'string') return PREVIEWS.get(p.number);
+  const u = (await vercelFromComments(p)) || (await manifest(`pr-${p.number}`))?.url || null;
+  if (u) PREVIEWS.set(p.number, u);
+  return previewUrl(p);
 }
 async function checkPreviews() {
   if (DATA.sample || !/^https?:/.test(location.protocol)) return;
   for (const p of reviewQueue()) {
-    if (typeof PREVIEWS.get(p.number) === 'string' || prDept(p) !== 'ui') continue;
-    try { const u = await vercelPreview(p); if (u) { PREVIEWS.set(p.number, u); continue; } } catch {}
-    if (PREVIEWS.get(p.number)) continue;
-    try { const r = await fetch(`./previews/pr-${p.number}/index.html`, { method: 'HEAD', cache: 'no-store' }); PREVIEWS.set(p.number, r.ok); } catch {}
+    if (typeof PREVIEWS.get(p.number) === 'string') continue;
+    await findPreview(p);
+    if (typeof PREVIEWS.get(p.number) !== 'string' && !PREVIEWS.get(p.number)) {
+      try { const r = await fetch(`./previews/pr-${p.number}/index.html`, { method: 'HEAD', cache: 'no-store' }); PREVIEWS.set(p.number, r.ok); } catch {}
+    }
   }
+}
+
+// ---------- seeing changes: the app itself inside the panel, before/after, screenshots
+const SCREENS = (DATA.screens || []).length ? DATA.screens : [{ name: 'app', path: '/', label: 'App' }];
+const RAW = `https://raw.githubusercontent.com/${DATA.repo}/factory-data/shots`;
+const shotSrc = (key, name, v) => `${RAW}/${key}/${name}.png${v ? `?v=${String(v).slice(0, 7)}` : ''}`;
+const DEVICES = { desktop: 1440, tablet: 834, phone: 390 };
+let device = localStorage.getItem('rensora-device') || 'desktop';
+const manifests = new Map();
+function manifest(key) {
+  if (DATA.sample || !DATA.repo) return Promise.resolve(null);
+  const c = manifests.get(key);
+  if (c && Date.now() - c.at < 120000) return c.p;
+  const pr = fetch(`${RAW}/${key}/manifest.json`, { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+  manifests.set(key, { p: pr, at: Date.now() });
+  return pr;
+}
+// Can this page show that site in a frame? The app answers /api/health to anyone; Vercel's sign-in wall (or a
+// domain that isn't pointed yet) doesn't, so the fetch fails and we show the fallback instead of a broken frame.
+const reach = new Map();
+function reachable(url) {
+  if (!url) return Promise.resolve(false);
+  const u = new URL(url, location.href);
+  if (u.origin === location.origin) return Promise.resolve(true);
+  const c = reach.get(u.origin);
+  if (c && Date.now() - c.at < 60000) return c.p;
+  const pr = fetch(new URL('/api/health', u), { cache: 'no-store' }).then((r) => r.ok).catch(() => false);
+  reach.set(u.origin, { p: pr, at: Date.now() });
+  return pr;
+}
+// Staging or production: the custom domain once it's pointed, else Vercel's own address for that branch.
+async function siteUrl(tier) {
+  if (DATA.sample) return { url: './prototype/', ok: true };
+  const m = await manifest(tier);
+  const cands = [...new Set([SITES[tier], SITES[`${tier}Vercel`], m?.url].filter(Boolean))];
+  for (const u of cands) if (await reachable(u)) return { url: u, ok: true };
+  return { url: m?.url || SITES[`${tier}Vercel`] || SITES[tier] || null, ok: false };
+}
+async function prSite(p) {
+  if (DATA.sample) return { url: './prototype/', ok: true };
+  const url = await findPreview(p);
+  return { url, ok: !!url && (await reachable(url)) };
+}
+const baseTier = (p) => (p.base?.ref === 'main' ? 'production' : 'staging');
+
+function lockedHtml(t, label, shots = '') {
+  if (!t.url) return `<div class="locked"><b>No preview yet</b><p>Vercel builds one a minute or two after the agent finishes. This fills in on its own.</p>${shots}</div>`;
+  return `<div class="locked">
+    <b>🔒 ${esc(label)} can't show inside the panel yet</b>
+    <p>Vercel keeps previews private (Deployment Protection), so this page can't frame it. It still opens for you in a new tab while you're signed in to Vercel.</p>
+    <div><a class="btn primary" href="${esc(t.url)}" target="_blank" rel="noopener">Open it in a new tab ↗</a></div>
+    ${shots}
+    <details><summary>Show previews right here (one-time setting)</summary>
+      <ol><li>Open <a href="https://vercel.com/dashboard" target="_blank" rel="noopener">vercel.com</a> → your app project (<b>rensora.labs-app</b>) → <b>Settings</b> → <b>Deployment Protection</b>.</li>
+      <li>Set <b>Vercel Authentication</b> to <b>Disabled</b>, then <b>Save</b>.</li>
+      <li>Come back and press ↻. Everything in the app is synthetic, so nothing private is exposed.</li></ol>
+      <p style="margin-top:6px">Rather keep it on? Under the same page, create a <b>Protection Bypass for Automation</b> secret and add it to GitHub as <code>VERCEL_AUTOMATION_BYPASS_SECRET</code>: screenshots keep working, live frames stay locked.</p>
+    </details></div>`;
+}
+function shotsHtml(beforeKey, afterKey, v, { labels = ['Before', 'After'], only } = {}) {
+  if (DATA.sample) return '<div class="sub">Screenshots appear here after Vercel deploys a change (sample data has none).</div>';
+  const fig = (key, name, cap, vv) => `<figure class="shot"><a href="${shotSrc(key, name, vv)}" target="_blank" rel="noopener"><img loading="lazy" alt="${esc(cap)}" src="${shotSrc(key, name, vv)}" onerror="this.closest('figure').remove()"></a><figcaption>${esc(cap)}</figcaption></figure>`;
+  return `<div class="shots">${SCREENS.map((s) => `<div class="shotrow"${only ? ' style="grid-template-columns:1fr"' : ''}><div class="sl">${esc(s.label || s.name)}</div>
+    ${only ? fig(only, s.name, s.label || s.name, v) : fig(beforeKey, s.name, labels[0], null) + fig(afterKey, s.name, labels[1], v)}</div>`).join('')}</div>`;
+}
+function frameHtml(url, cls = '') { return `<div class="fbox ${device} ${cls}"><iframe src="${esc(url)}" title="app preview" loading="lazy" referrerpolicy="no-referrer"></iframe></div>`; }
+// Render frames at the chosen device width and scale them down to fit, so a side-by-side shows the real layout.
+function fitFrames(root) {
+  root.querySelectorAll('.fbox').forEach((box) => {
+    const W = DEVICES[device] || 1440, bw = box.clientWidth, bh = box.clientHeight;
+    if (!bw || !bh) return;
+    const scale = Math.min(1, bw / W);
+    const left = Math.max(0, (bw - W * scale) / 2);
+    box.querySelectorAll('iframe').forEach((f) => { f.style.width = W + 'px'; f.style.height = bh / scale + 'px'; f.style.transform = `scale(${scale})`; f.style.left = left + 'px'; });
+  });
+}
+const fitObs = typeof ResizeObserver === 'function' ? new ResizeObserver((es) => es.forEach((e) => fitFrames(e.target))) : null;
+
+/**
+ * A viewer for one PR: "This change" (the agent's version, live), "Side by side" and "Wipe" against what's on
+ * staging now (or production for PRs into main), and "Screenshots" (works even while previews are private).
+ */
+async function mountViewer(host, p, mode = 'after') {
+  const v = { p, mode, after: { url: null, ok: false }, before: { url: null, ok: false } };
+  host._viewer = v;
+  const tier = baseTier(p);
+  const draw = () => {
+    if (host._viewer !== v) return;
+    const both = v.after.ok && v.before.ok;
+    const open = v.mode === 'side' || v.mode === 'wipe' ? v.before : v.after;
+    host.innerHTML = `<div class="viewer">
+      <div class="vbar">
+        <div class="seg" role="group" aria-label="How to look at it">
+          ${[['after', 'This change'], ['side', 'Side by side'], ['wipe', 'Wipe'], ['shots', 'Screenshots']].map(([k, l]) => `<button data-mode="${k}" aria-pressed="${v.mode === k}">${l}</button>`).join('')}
+        </div>
+        <select class="vdev" aria-label="Screen size">${Object.keys(DEVICES).map((d) => `<option value="${d}"${d === device ? ' selected' : ''}>${d}</option>`).join('')}</select>
+        <span class="vurl sub" title="${esc(v.after.url || '')}">${v.after.url ? esc(v.after.url.replace(/^https?:\/\//, '')) : 'finding the preview…'}</span>
+        <span style="flex:1"></span>
+        <button class="vreload" title="Reload">↻</button>
+        ${v.after.url ? `<a class="btn" href="${esc(v.after.url)}" target="_blank" rel="noopener">Open ↗</a>` : ''}
+      </div>
+      ${stage()}
+    </div>`;
+    function stage() {
+      const lab = tier === 'production' ? 'Live now' : 'Staging now';
+      if (v.mode === 'shots') return `<div class="vstage">${shotsHtml(tier, `pr-${p.number}`, p.head?.sha, { labels: [lab, 'This change'] })}</div>`;
+      if (v.mode === 'after') return `<div class="vstage">${v.after.ok ? frameHtml(v.after.url) : lockedHtml(v.after, "The agent's version", shotsHtml(tier, `pr-${p.number}`, p.head?.sha, { only: `pr-${p.number}` }))}</div>`;
+      if (!both) return `<div class="vstage">${lockedHtml(v.after.ok ? v.before : v.after, v.after.ok ? lab.toLowerCase().replace(' now', '') : "The agent's version", shotsHtml(tier, `pr-${p.number}`, p.head?.sha, { labels: [lab, 'This change'] }))}</div>`;
+      if (v.mode === 'side') return `<div class="vstage two">
+        <div class="pane"><div class="plabel">${lab}</div>${frameHtml(v.before.url)}</div>
+        <div class="pane"><div class="plabel">This change</div>${frameHtml(v.after.url)}</div></div>`;
+      return `<div class="vstage" style="grid-template-rows:1fr auto">
+        <div class="fbox ${device} wipe" style="--cut:50%"><iframe src="${esc(v.before.url)}" title="${lab}" loading="lazy"></iframe><iframe class="after" src="${esc(v.after.url)}" title="This change" loading="lazy"></iframe>
+          <span class="divider"></span><span class="wtag" style="left:8px">${lab}</span><span class="wtag" style="right:8px">This change</span></div>
+        <input class="wslider" type="range" min="0" max="100" value="50" aria-label="Wipe between ${lab} and this change"></div>`;
+    }
+    const root = host.querySelector('.viewer');
+    root.querySelectorAll('[data-mode]').forEach((b) => (b.onclick = () => { v.mode = b.dataset.mode; draw(); }));
+    root.querySelector('.vdev').onchange = (e) => { device = e.target.value; localStorage.setItem('rensora-device', device); draw(); };
+    root.querySelector('.vreload').onclick = () => { reach.clear(); manifests.clear(); load(); };
+    const sl = root.querySelector('.wslider');
+    if (sl) sl.oninput = () => root.querySelector('.wipe').style.setProperty('--cut', sl.value + '%');
+    root.querySelectorAll('.fbox').forEach((b) => fitObs?.observe(b));
+    requestAnimationFrame(() => fitFrames(root));
+  };
+  async function load() {
+    draw();
+    [v.after, v.before] = await Promise.all([prSite(p), siteUrl(tier)]);
+    draw();
+  }
+  await load();
+}
+
+// The Staging & production tab: the whole running app, plus what's waiting to be published.
+let siteTier = 'staging';
+async function renderSite() {
+  const host = document.getElementById('site-viewer');
+  const tier = siteTier;
+  const t = { url: null, ok: false };
+  const draw = () => {
+    host.innerHTML = `<div class="vbar">
+        <div class="seg" role="group" aria-label="Which site">${[['staging', 'Staging'], ['production', 'Production']].map(([k, l]) => `<button data-tier="${k}" aria-pressed="${tier === k}">${l}</button>`).join('')}</div>
+        <select class="vdev" aria-label="Screen size">${Object.keys(DEVICES).map((d) => `<option value="${d}"${d === device ? ' selected' : ''}>${d}</option>`).join('')}</select>
+        <span class="vurl sub">${t.url ? esc(t.url.replace(/^https?:\/\//, '')) : 'finding it…'}</span><span style="flex:1"></span>
+        <button class="vreload" title="Reload">↻</button>${t.url ? `<a class="btn" href="${esc(t.url)}" target="_blank" rel="noopener">Open ↗</a>` : ''}
+      </div>
+      <div class="vstage">${t.ok ? frameHtml(t.url) : lockedHtml(t, tier === 'staging' ? 'Staging' : 'Production', shotsHtml(null, tier, null, { only: tier }))}</div>`;
+    host.querySelectorAll('[data-tier]').forEach((b) => (b.onclick = () => { siteTier = b.dataset.tier; renderSite(); }));
+    host.querySelector('.vdev').onchange = (e) => { device = e.target.value; localStorage.setItem('rensora-device', device); draw(); };
+    host.querySelector('.vreload').onclick = () => { reach.clear(); manifests.clear(); renderSite(); };
+    host.querySelectorAll('.fbox').forEach((b) => fitObs?.observe(b));
+    requestAnimationFrame(() => fitFrames(host));
+  };
+  draw();
+  Object.assign(t, await siteUrl(tier));
+  if (siteTier === tier && !document.getElementById('view-site').hidden) draw();
+}
+function renderSideLists() {
+  const onStaging = TICKETS.filter((t) => statusOf(t, PULLS) === 'staging');
+  const commits = RELEASE?.commits || [];
+  document.getElementById('unpub').innerHTML = onStaging.length || commits.length
+    ? onStaging.map((t) => `<div class="li"><a href="#" data-act="open" data-t="${t.number}">#${t.number}</a> ${esc(cleanTitle(t.title))}</div>`).join('')
+      + (commits.length > onStaging.length ? `<div class="sub" style="margin-top:6px">${commits.length} commit${commits.length === 1 ? '' : 's'} ahead of production in total.</div>` : '')
+    : '<div class="empty">Nothing. Staging matches production.</div>';
+  document.getElementById('site-publish').disabled = !(RELEASE ? RELEASE.ahead : onStaging.length);
+  document.getElementById('recent').innerHTML = MERGED.slice(0, 6).map((p) => `<div class="li"><i class="sw" style="background:${colorOf[prDept(p)] || 'var(--text-secondary)'}"></i>${esc(whatChanged(p))} <span class="st ${whereIs(p)}">${whereIs(p) === 'live' ? 'Live' : 'On staging'}</span></div>`).join('') || '<div class="empty">No changes yet.</div>';
+}
+
+// ---------- what changed (agents end their note with a plain-English "What changed:" line) + change log
+let MERGED = (DATA.merged || []).slice().sort((a, b) => (b.merged_at || '').localeCompare(a.merged_at || ''));
+let logDept = 'all';
+function whatChanged(p) {
+  const n = noteOf(p);
+  const m = /what changed:\s*\**\s*([^\n]+)/i.exec(n) || /what changed:\s*\**\s*([^\n]+)/i.exec((p.body || '').replace(/^>\s?/gm, ''));
+  if (m) return m[1].replace(/\*+$/, '').trim();
+  if (n) return n.split(/(?<=[.!?])\s/)[0];
+  return cleanTitle(p.title);
+}
+function whereIs(p) {
+  if (p.base?.ref === 'main') return 'live';
+  if (RELEASE && p.merge_commit_sha) return (RELEASE.commits || []).some((c) => c.sha === p.merge_commit_sha) ? 'staging' : 'live';
+  const t = pullTicket(p);
+  return t && statusOf(t, PULLS) === 'live' ? 'live' : 'staging';
+}
+function renderLog() {
+  const depts = ['all', ...comps.map((c) => c.id), 'factory'];
+  document.getElementById('log-chips').innerHTML = depts.map((d) => `<button data-log="${d}" aria-pressed="${logDept === d}">${d === 'all' ? 'All' : d === 'factory' ? 'Factory & tools' : `<i class="sw" style="background:${colorOf[d]}"></i>${esc(d)}`}</button>`).join('');
+  document.querySelectorAll('[data-log]').forEach((b) => (b.onclick = () => { logDept = b.dataset.log; renderLog(); }));
+  const rows = MERGED.filter((p) => logDept === 'all' || (prDept(p) || 'factory') === logDept).slice(0, 40);
+  document.getElementById('log').innerHTML = rows.length ? rows.map((p) => {
+    const d = prDept(p), t = pullTicket(p) || (ticketOfPull(p) ? { number: ticketOfPull(p) } : null), w = whereIs(p);
+    const thumb = !DATA.sample && SCREENS[0] ? `<img loading="lazy" alt="" src="${shotSrc(`pr-${p.number}`, SCREENS[0].name)}" onerror="this.remove()">` : '<span></span>';
+    return `<div class="lrow"${t && TICKETS.some((x) => x.number === t.number) ? ` data-act="open" data-t="${t.number}"` : ''}>
+      <div class="when">${fmtTime(p.merged_at)}</div>
+      <div><div class="lt"><i class="sw" style="background:${colorOf[d] || 'var(--text-secondary)'}"></i>${esc(whatChanged(p))}</div>
+        <div class="sub">${esc(d || 'factory')} · ${t ? `ticket #${t.number} · ` : ''}${link(p.html_url, `PR #${p.number}`)} · ${esc(agentName(p))}</div></div>
+      ${thumb}<span class="st ${w}">${w === 'live' ? 'Live' : 'On staging'}</span></div>`;
+  }).join('') : '<div class="empty">No approved changes yet. They show up here the moment you approve one.</div>';
 }
 
 // ---------- review queue
@@ -614,15 +913,19 @@ function reviewCard(p, { inDrawer = false } = {}) {
       <span class="sub">${t ? `ticket #${t.number}` : 'background improvement'} · PR #${p.number} · ${ago(p.updated_at || p.created_at)}</span>
       ${delta !== null ? `<span class="${delta > 0 ? 'up' : delta < 0 ? 'down' : 'flat'}" title="station score change">${signed(delta)}</span>` : ''}</div>
     <div class="rtitle">${esc(cleanTitle(t ? t.title : p.title))}</div>
-    ${noteOf(p) ? `<div class="rnote">${esc(noteOf(p))}</div>` : ''}
+    <div class="rwhat"><b>What changed:</b> ${esc(whatChanged(p))}</div>
+    ${rest(p) ? `<div class="rnote">${esc(rest(p))}</div>` : ''}
+    ${inDrawer || DATA.sample ? '' : `<div class="thumbs">${SCREENS.map((s) => `<button data-act="see" data-pr="${p.number}" data-mode="shots" title="${esc(s.label || s.name)}"><img loading="lazy" alt="${esc(s.label || s.name)} after this change" src="${shotSrc(`pr-${p.number}`, s.name, p.head?.sha)}" onerror="this.parentNode.remove()"></button>`).join('')}</div>`}
     <div class="ractions">
-      ${pv ? `<a class="btn" href="${pv}" target="_blank" rel="noopener">Preview ↗</a>` : d === 'ui' ? '<span class="sub" title="Vercel builds a preview for every PR">preview building…</span>' : ''}
+      ${inDrawer ? '' : `<button class="primary" data-act="see" data-pr="${p.number}">See it</button>`}
+      ${pv ? `<a class="btn" href="${esc(pv)}" target="_blank" rel="noopener">Preview ↗</a>` : ''}
       ${files ? `<a class="btn" href="${esc(files)}" target="_blank" rel="noopener">See changes ↗</a>` : ''}
       <button class="ok" data-act="approve" data-pr="${p.number}" title="Merges into ${esc(p.base?.ref || 'main')}">${p.base?.ref === 'staging' ? 'Approve → staging' : 'Approve &amp; go live'}</button>
       ${t && !inDrawer ? `<button data-act="open" data-t="${t.number}">Send back…</button>` : ''}
       <button class="ghost" data-act="discard" data-pr="${p.number}">Discard</button>
     </div></div>`;
 }
+function rest(p) { return noteOf(p).split('\n').filter((l) => !/^\s*\**what changed:/i.test(l)).join('\n').trim(); }
 function renderReview() {
   const q = reviewQueue();
   document.getElementById('review-sub').textContent = `· ${q.length ? `${q.length} waiting, oldest first.` : ''} Agents' finished work. Nothing goes live until you approve it.`;
@@ -664,6 +967,7 @@ async function openDrawer(n) {
   const closed = t.state === 'closed' || st === 'logged';
   const agent = agentName(t);
   const nextAgent = agent === 'codex' ? 'codex' : 'claude';
+  drawer.classList.toggle('wide', !!p);
   drawer.innerHTML = `
     <div class="dhd">
       <div class="row" style="justify-content:space-between"><span class="sub">Ticket #${t.number} · <i class="sw" style="background:${colorOf[d]}"></i>${esc(d)} department</span><button id="d-close" aria-label="Close">✕</button></div>
@@ -671,6 +975,7 @@ async function openDrawer(n) {
       <div class="row"><span class="st ${st}">${STATUS[st]}</span><span class="pill">${esc(agent)}</span>${t.html_url ? link(t.html_url, 'Open on GitHub ↗') : ''}</div>
     </div>
     <div class="dbd">
+      ${p ? '<div class="see" id="d-see"></div>' : ''}
       <div><div class="sub" style="margin-bottom:4px">Request</div><div class="req">${esc(requestOf(t))}</div></div>
       ${p ? `<div><div class="sub" style="margin-bottom:4px">Result waiting for you</div>${reviewCard(p, { inDrawer: true })}</div>` : ''}
       <div><div class="sub" style="margin-bottom:4px">What happened</div><div class="convo" id="d-convo"><div class="empty">Loading…</div></div></div>
@@ -693,8 +998,28 @@ async function openDrawer(n) {
     if (closed) await createTicket(d, document.getElementById('d-agent').value, text, t.number);
     else await sendFollowUp(t, text);
   };
-  ta.focus();
+  if (p) mountViewer(document.getElementById('d-see'), p, openDrawer.mode || 'after'); else ta.focus();
+  openDrawer.mode = null;
   loadConvo(t);
+}
+// Background improvements have no ticket: same viewer, plus the result card.
+function openPull(n, mode) {
+  const p = PULLS.find((x) => x.number === +n);
+  if (!p) return;
+  const t = pullTicket(p);
+  if (t) { openDrawer.mode = mode; return openDrawer(t.number); }
+  openTicket = null;
+  const d = prDept(p);
+  drawer.classList.add('wide');
+  drawer.innerHTML = `
+    <div class="dhd">
+      <div class="row" style="justify-content:space-between"><span class="sub">PR #${p.number} · <i class="sw" style="background:${colorOf[d] || 'var(--text-secondary)'}"></i>${esc(d || 'general')} · background improvement</span><button id="d-close" aria-label="Close">✕</button></div>
+      <h2 id="d-title" style="margin:0;font-size:16px">${esc(cleanTitle(p.title))}</h2>
+    </div>
+    <div class="dbd"><div class="see" id="d-see"></div>${reviewCard(p, { inDrawer: true })}</div>`;
+  if (!drawer.open) drawer.showModal();
+  document.getElementById('d-close').onclick = () => drawer.close();
+  mountViewer(document.getElementById('d-see'), p, mode || 'after');
 }
 async function loadConvo(t) {
   const host = () => document.getElementById('d-convo');
@@ -768,7 +1093,8 @@ async function approve(btn) {
     if (t && staged) t.labels = [...(t.labels || []), { name: 'on-staging' }];
     else if (t) { t.state = 'closed'; t.state_reason = 'completed'; }
     toast(staged ? `Approved. #${p.number} is on staging in a few minutes. Publish when you're happy.` : `Approved. #${p.number} is merged and goes live on the next build (a few minutes).`);
-    renderWork(); if (drawer.open && t) openDrawer(t.number);
+    MERGED = [{ ...p, merged_at: new Date().toISOString() }, ...MERGED];
+    renderWork(); if (drawer.open && t) openDrawer(t.number); else if (drawer.open) drawer.close();
     setTimeout(refresh, 5000);
   } catch (e) { btn.disabled = false; toast(/\b(405|409)\b/.test(e.message) ? `${e.message}. If checks are still running, try again in a minute.` : `${e.message}.`, 9000); }
 }
@@ -790,7 +1116,8 @@ document.addEventListener('click', (e) => {
   const b = e.target.closest('[data-act]');
   if (!b) return;
   const act = b.dataset.act;
-  if (act === 'open') openDrawer(b.dataset.t);
+  if (act === 'open') { e.preventDefault(); openDrawer(b.dataset.t); }
+  else if (act === 'see') openPull(b.dataset.pr, b.dataset.mode);
   else if (act === 'new') openNewTicket(b.dataset.dept);
   else if (act === 'approve') approve(b);
   else if (act === 'discard') discard(b);
@@ -866,6 +1193,9 @@ async function refresh() {
     ]);
     TICKETS = issues.filter((i) => !i.pull_request);
     PULLS = pulls;
+    if (auth.token || refresh.n++ % 3 === 0) {
+      try { MERGED = (await api(repoApi('/pulls?state=closed&sort=updated&direction=desc&per_page=50'))).filter((p) => p.merged_at).sort((a, b) => b.merged_at.localeCompare(a.merged_at)); } catch {}
+    }
     try { const c = await api(repoApi('/compare/main...staging')); RELEASE = { ahead: c.ahead_by, behind: c.behind_by, commits: (c.commits || []).map((x) => ({ sha: x.sha, message: x.commit.message.split('\n')[0] })) }; } catch { RELEASE = null; }
     lastSync = Date.now();
     await checkPreviews();
@@ -913,10 +1243,22 @@ async function publish(btn) {
   } catch (e) { btn.disabled = false; toast(/\b(405|409)\b/.test(e.message) ? `${e.message}. If checks are still running, try again in a minute.` : `${e.message}.`, 9000); }
 }
 
-function renderWork() { renderRelease(); renderReview(); renderDepts(); needs(); }
+refresh.n = 0;
+function renderWork() { renderRelease(); renderReview(); renderDepts(); renderLog(); renderSideLists(); needs(); }
+
+// ---------- tabs
+function showView(view) {
+  document.querySelectorAll('[data-view]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.view === view)));
+  document.getElementById('view-work').hidden = view !== 'work';
+  document.getElementById('view-site').hidden = view !== 'site';
+  if (view === 'site') renderSite();
+  history.replaceState(null, '', view === 'site' ? '#site' : location.pathname + location.search);
+}
+document.querySelectorAll('[data-view]').forEach((b) => (b.onclick = () => showView(b.dataset.view)));
 
 function render() { renderWork(); line(); feed(); leaderboard(); station(); chart(); }
 render();
+if (location.hash === '#site') showView('site');
 showConn();
 whoami().then(() => refresh());
 window.addEventListener('resize', () => { wires(); chart(); });
