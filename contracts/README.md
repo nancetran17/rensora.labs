@@ -1,5 +1,8 @@
 # Contracts
 
+**Version 1.0** (proposed lock: Dec 19 2026). After the lock, changes are additive only (new optional fields,
+new event types) unless the DRI signs off on a breaking change.
+
 The shared language between stations. If two stations agree on these shapes, either one can be rewritten
 (by Claude, Codex, or a person) without the other noticing. Humans own this folder.
 
@@ -24,7 +27,20 @@ The shared language between stations. If two stations agree on these shapes, eit
 | `discharge_order`, `discharge` | `{}` |
 | `bed_status` | `{ status }` |
 | `nurse_assign` | `{}` (uses `nurseId` + `bedId`) |
-| `fall_risk` | `{ score }` (not emitted yet) |
+| `fall_risk` | `{ score }` (Morse-style 0-125; 45+ is high risk) |
+| `nurse_absent` | `{ reason }` (uses `nurseId`; a sick call. Their beds need a new nurse) |
+| `nurse_arrive` | `{ nurse }` (full nurse object, e.g. a float nurse; `float: true`) |
+| `order` | `{ kind, item, taskId? }` kind = `lab` / `pharmacy` / `supply` / `transport` / `consult` |
+| `task_action` | `{ taskId, action, by, note? }` action = `approve` / `decline` / `done` / `reassign` (`nurseId` = new assignee on reassign). `by` = staff id or `"system"` |
+
+## Rules that come with v1
+
+- **Agents suggest, humans approve.** Agents emit tasks with `status: "suggested"`. Only a `task_action`
+  event moves a task to `approved`, `declined`, or `done`. No station changes a task's status on its own.
+- **Every action is logged.** The event stream is the audit log: replaying it from minute 0 rebuilds the
+  floor and every decision, in order.
+- **Absent nurses keep no beds.** After `nurse_absent`, the twin marks the nurse `status: "absent"` and their
+  beds stay unassigned until a `nurse_assign` (or `task_action` reassign) covers them.
 
 ## Changing a contract
 
