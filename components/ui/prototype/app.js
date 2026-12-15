@@ -2598,7 +2598,7 @@ function hero() {
     line = line.replace("<em>", '<em class="calm">');
   return (
     '<div class="hero"><div class="eyebrow">' + (tv == null ? '<i class="pulse"></i>' : "") +
-    placePicker() + '<span class="when">' + when + "</span></div></div>"
+    placePicker() + (tv == null ? "" : '<span class="when">' + when + "</span>") + "</div></div>"
   );
 }
 // Pick the building, then the floor to see. Only 5 West is wired to the simulation in this demo.

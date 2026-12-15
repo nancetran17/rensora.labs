@@ -286,3 +286,14 @@ body[data-theme] .floorview .srctop .sources { align-self: center; }
   body[data-theme] .floorview .srctop .sources .dot { width: 6px; height: 6px; }
   body[data-theme] .floorview .asktop .hero .eyebrow { max-width: 30vw; flex-wrap: nowrap; white-space: nowrap; }
 }
+/* Top line as three equal thirds, each chunk centred in its third, same type size */
+@media (min-width: 761px) {
+  body[data-theme] .floorview:not(.chatleft) .asktop { padding-top: calc(var(--s7, 48px) + 38px + var(--s5, 24px)); }
+  body[data-theme] .floorview:not(.chatleft) .asktop .hero { position: absolute; top: var(--s7, 48px); left: 0; width: 33.333%; margin: 0; }
+  body[data-theme] .floorview:not(.chatleft) .asktop .hero .eyebrow { max-width: none; justify-content: center; }
+  body[data-theme] .floorview:not(.chatleft) .tools { left: 33.333%; width: 33.333%; translate: 0 0; align-items: center; }
+  body[data-theme] .floorview:not(.chatleft) .srctop { right: 0; width: 33.333%; justify-content: center; }
+  /* one type size across the three */
+  body[data-theme] .floorview .asktop .hero .eyebrow, body[data-theme] .floorview .srctop .sources { font-size: 14px; letter-spacing: .16em; }
+  body[data-theme] .floorview .tabs button { font-size: 14px; }
+}
