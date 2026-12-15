@@ -113,7 +113,7 @@ body[data-theme] .floorview .map { width: min(100%, calc(58dvh * 1.776)); }
 .layout.chatleft { grid-template-columns: clamp(340px, 28vw, 460px) minmax(0, 1fr); }
 .layout.chatleft aside { order: -1; }
 body[data-theme] .layout.chatleft:not(.full) aside { margin: var(--s5) 0 var(--s5) var(--s5); }
-.chatleft .canvas .asktop { display: none; }
+.chatleft .canvas .asktop form { display: none; }
 .chat { display: flex; flex-direction: column; gap: var(--s4); flex: 1; }
 .chat .you { align-self: flex-end; max-width: 85%; padding: var(--s2) var(--s4); border-radius: var(--r-md) var(--r-md) var(--r-xs) var(--r-md);
   background: var(--ink); color: var(--paper); font-size: var(--t-md); }
@@ -219,3 +219,7 @@ body[data-theme] .chat .try button:hover { color: var(--accent); background: non
 body[data-theme] #toast { top: auto; bottom: 96px; }
 /* labels stay upright while the floor is twisted */
 .stage .map .pin, .stage .map .who { rotate: calc(var(--rz, 0deg) * -1); }
+/* status sits above the ask box, larger */
+body[data-theme] .floorview .asktop .hero { margin: 0 0 var(--s4); }
+body[data-theme] .floorview .asktop .hero .eyebrow { font-size: var(--t-sm); }
+body[data-theme] .floorview .asktop .hero .sub { font-size: var(--t-lg); color: var(--ink); font-weight: 300; margin-top: var(--s2); }

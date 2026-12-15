@@ -2199,9 +2199,10 @@ function render() {
     : ["Simulate", "Predict"].includes(page)
     ? simulationUI()
     : '<div class="layout' + (onFloor() && !sideOpen() ? " full" : "") + (onFloor() && !room ? " floorview" : "") + (chatting() ? " chatleft" : "") + (viewMoved() ? " moved" : "") + '"><div class="canvas"><div class="asktop">' +
+      (onFloor() && !room && panel !== "draft" ? hero() : "") +
       (chatting() ? "" : askBar()) +
       '</div><div class="tools">' +
-      (onFloor() && !room && panel !== "draft" ? hero() : group(
+      (onFloor() && !room && panel !== "draft" ? "" : group(
         (room ? b(icon("arrow-left"), "go('Floor')", "bare") : "") +
           "<h1>5 West / " +
           (room ? roomName(room) : "Med-Surg") +
