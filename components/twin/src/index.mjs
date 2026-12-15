@@ -38,8 +38,24 @@ export function createTwin(initialFloor) {
         if (b) { b.status = 'occupied'; b.patientId = p.id; }
         break;
       }
-      // TODO(twin agents): nurse_assign and bed_status are not handled yet, so the twin's
-      // assignments and cleaned beds drift from reality. The scorecard's state_accuracy shows it.
+      case 'nurse_assign': {
+        // A bed has exactly one nurse: take it off everyone else, then give it to the new nurse.
+        const n = s.nurses.find((x) => x.id === e.nurseId);
+        if (!n || !e.bedId) break;
+        for (const other of s.nurses) {
+          if (other !== n && other.assignedBedIds.includes(e.bedId)) {
+            other.assignedBedIds = other.assignedBedIds.filter((id) => id !== e.bedId);
+          }
+        }
+        if (!n.assignedBedIds.includes(e.bedId)) n.assignedBedIds.push(e.bedId);
+        break;
+      }
+      case 'bed_status': {
+        // e.g. a dirty bed (left by a discharge) becomes clean once housekeeping finishes.
+        const b = bed(e.bedId);
+        if (b && e.payload && e.payload.status) b.status = e.payload.status;
+        break;
+      }
       default:
         break;
     }
