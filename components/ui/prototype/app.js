@@ -2122,10 +2122,11 @@ localStorage.removeItem("rensora-theme");
 document.body.dataset.theme = theme;
 const brand = () =>
   theme
-    ? '<div class="brand" title="Rensora Labs · Connected Sky"><img class="enso" src="brand/rensora-mark.svg" alt="" /><span class="word">Rensora</span></div>'
+    ? '<div class="brand" title="Rensora Labs · Connected Sky"><img class="enso" src="brand/rensora-mark' + (day || setup ? "" : "-light") + '.svg" alt="" /><span class="word">Rensora</span></div>'
     : '<div class="brand"><span class="logo">' + icon("activity") + "</span>Rensora Labs</div>";
 function render() {
   dialog.close();
+  document.body.classList.toggle("night", !day && !setup);
   if (setup) {
     $("header").innerHTML =
       brand() +
@@ -2175,10 +2176,10 @@ function render() {
     ? todoView()
     : ["Simulate", "Predict"].includes(page)
     ? simulationUI()
-    : '<div class="layout' + (onFloor() && !sideOpen() ? " full" : "") + '"><div class="canvas"><div class="asktop">' +
+    : '<div class="layout' + (onFloor() && !sideOpen() ? " full" : "") + (onFloor() && !room ? " floorview" : "") + '"><div class="canvas"><div class="asktop">' +
       askBar() +
       '</div><div class="tools">' +
-      group(
+      (onFloor() && !room && panel !== "draft" ? hero() : group(
         (room ? b(icon("arrow-left"), "go('Floor')", "bare") : "") +
           "<h1>5 West / " +
           (room ? roomName(room) : "Med-Surg") +
@@ -2190,14 +2191,15 @@ function render() {
                   ? "Preview"
                   : '<i class="dot"></i> ' + (live && !day ? "Shift data" : "Demo"),
               )),
-      ) +
+      )) +
       (room || panel === "draft"
         ? ""
         : '<div class="tabs">' +
           ["All areas", "Staff", "Equipment", "Needs Attention"]
             .map((v, i) =>
               b(
-                icon(["layout-grid", "users", "monitor", "bell"][i]) + v,
+                ["All", "Staff", "Equipment", "Attention"][i] +
+                  (i === 3 && attentionList().length ? "<b>" + attentionList().length + "</b>" : ""),
                 "layer='" + v + "';panel='';page='Floor';render()",
                 v === layer ? "on" : "",
               ),
@@ -2210,11 +2212,13 @@ function render() {
       (onFloor() && !room ? '<div class="feedline" aria-live="polite"></div>' : "") +
       '</div><div class="bottom">' +
       (onFloor() && !room ? timelineBar() : "") +
-      '<div class="zoom">' +
-      b(icon("plus"), "zoom=Math.min(1.6,zoom+.2);render()") +
-      b(icon("minus"), "zoom=Math.max(.6,zoom-.2);render()") +
-      b(icon("maximize"), "zoom=1;render()") +
-      "</div>" +
+      (onFloor() && !room
+        ? ""
+        : '<div class="zoom">' +
+          b(icon("plus"), "zoom=Math.min(1.6,zoom+.2);render()") +
+          b(icon("minus"), "zoom=Math.max(.6,zoom-.2);render()") +
+          b(icon("maximize"), "zoom=1;render()") +
+          "</div>") +
       (onFloor() ? feedStrip() : "") +
       "</div></div>" +
       (onFloor() && !sideOpen() ? "" : "<aside>" + sidebar() + "</aside>") +
@@ -2455,11 +2459,31 @@ const onFloor = () => page === "Floor",
   ];
 function feedStrip() {
   return (
-    '<div class="sources" aria-label="Data sources">' +
-    feeds
-      .map(([ic, name]) => '<span title="' + name + ' · simulated feed">' + '<i class="dot"></i>' + icon(ic) + name + "</span>")
-      .join("") +
-    "<small data-feedclock>" + feedClock() + "</small></div>"
+    '<div class="sources" aria-label="Data sources" title="' + feeds.map((f) => f[1]).join(", ") + ' (simulated feeds)">' +
+    '<span><i class="dot"></i>' + feeds.length + " sources live</span></div>"
+  );
+}
+// The one sentence at the top of the floor: how is my floor right now?
+function hero() {
+  let n = attentionList().length,
+    words = ["Nothing", "One thing", "Two things", "Three things", "Four things", "Five things", "Six things"],
+    w = words[n] || n + " things",
+    filled = rooms.filter((r) => !vacant(r)).length,
+    on = names.filter((_, i) => i !== out).length,
+    line =
+      n === 0
+        ? "A calm floor. <br>Nothing needs you."
+        : n === 1
+          ? "A calm floor. <br><em>One thing</em> needs you."
+          : "<em>" + w + "</em> need you" + (day ? "." : " <br>tonight."),
+    when = tv == null ? "Live" : "Replay · " + clock(Math.floor(tv));
+  // red only when something is urgent; routine work (like discharges) reads in ochre
+  if (!attentionList().some((r) => (day ? false : live ? live.alerts[r]?.priority === "stat" : r === 6)))
+    line = line.replace("<em>", '<em class="calm">');
+  return (
+    '<div class="hero"><div class="eyebrow">' + (tv == null ? '<i class="pulse"></i>' : "") +
+    "5 West · Med-Surg · " + when + "</div><h1>" + line + '</h1><p class="sub">' +
+    filled + " of " + rooms.length + " beds full · " + on + " nurses on</p></div>"
   );
 }
 // What happened / is scheduled during the shift, for the timeline under the map.
@@ -2493,7 +2517,7 @@ function timelineBar() {
     '<input type="range" aria-label="Scrub through the shift" min="' + start + '" max="' + (start + 720) +
     '" step="1" value="' + Math.floor(viewT()) + '" onchange="scrub(+this.value)"></div>' +
     '<div class="ticks"><span>' + clock(start) + "</span><span>" +
-    (tv == null ? "Drag back to replay" : b("Back to live", "tv=null;render()", "link")) +
+    (tv == null ? "" : b("Back to live", "tv=null;render()", "link")) +
     "</span><span>" + clock(start + 720) + "</span></div></div>"
   );
 }
@@ -2535,7 +2559,7 @@ function picture() {
     for (let n of rooms) {
       if (live && vacant(n)) html += spot(...coords(n), bedState(n) === "Needs cleaning" ? "clean" : "ok faint");
     }
-  if (all || layer === "Equipment")
+  if (layer === "Equipment")
     html += gearList()
       .map(([name, ic, [x, y]], i) =>
         '<button class="gear" data-gear="' + i + '" style="--x:' + (x + 1.6) + "%;--y:" + (y + 2.5) + '%" title="' + name + '" aria-label="' + name + '" onclick="device(\'' + name + "')\">" + icon(ic) + "</button>",

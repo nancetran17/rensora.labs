@@ -30,13 +30,12 @@
   --calm: #8e958c; --calm-soft: #8e958c1f;
   --alert: #b8452e; --alert-soft: #b8452e1c; --alert-halo: #b8452e14;
   --warn: #b08440; --warn-soft: #b084401f;
-  --accent: var(--ink);
   --lift: 0 1px 2px #3a33270a, 0 8px 24px #3a33270f;
   --floor: saturate(.55) sepia(.12) brightness(1.03);
 
-  /* Legacy aliases used by older rules and inline styles */
-  --g: var(--accent); --l: var(--line); --m: var(--muted); --r: var(--alert);
 }
+/* Aliases resolve on every element, so they follow the night palette and the day-ink scopes */
+*, ::before, ::after { --accent: var(--ink); --g: var(--accent); --l: var(--line); --m: var(--muted); --r: var(--alert); }
 
 /* Motion defaults: things glide instead of popping */
 button, select, input, a, .pin, .who, .gear, .spot, .tabs button, nav button, section, .card {
@@ -47,3 +46,21 @@ button, select, input, a, .pin, .who, .gear, .spot, .tabs button, nav button, se
 aside { animation: rise var(--slow) var(--ease); }
 @keyframes rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { *, *:before, *:after { transition: none !important; animation: none !important; } }
+
+/* Night shift: a deep indigo field, the floor glowing like a lit building.
+   Same roles, darker sky. Things that sit on paper (floor labels, side sheet, dialogs) keep day ink. */
+body.night {
+  --bg: #121a2b; --paper: #1b2438; --soft: #ffffff12; --line: #ffffff1c;
+  --ink: #eef0f4; --muted: #8d97ab;
+  --calm: #8fa3b8; --calm-soft: #8fa3b826;
+  --alert: #d65a3e; --alert-soft: #d65a3e26; --alert-halo: #d65a3e1f;
+  --warn: #c99a52; --warn-soft: #c99a5226;
+  --lift: 0 1px 2px #0006, 0 16px 40px #0007;
+  --floor: saturate(.5) sepia(.18) brightness(.9);
+}
+body.night .stage, body.night aside, body.night dialog, body.night #toast {
+  --bg: #f1efeb; --paper: #faf9f6; --soft: #e7e4de; --line: #dcd8d0;
+  --ink: #2d2c2a; --muted: #85817a; --calm: #8e958c; --calm-soft: #8e958c1f;
+  --alert: #b8452e; --alert-soft: #b8452e1c; --alert-halo: #b8452e14; --warn: #b08440; --warn-soft: #b084401f;
+  --lift: 0 1px 2px #3a33270a, 0 8px 24px #3a33270f;
+}

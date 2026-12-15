@@ -90,3 +90,68 @@ body[data-theme] select { appearance: none; padding-right: var(--s6);
 body[data-theme] .card, body[data-theme] dialog { border-radius: var(--r-md); }
 body[data-theme] .tabs { gap: var(--s1); }
 body[data-theme] .tabs svg { display: none; }
+
+/* ---- Floor view: one sentence, the floor, and a way to ask ---- */
+body[data-theme] .floorview .tools { width: auto; display: flex; justify-content: space-between; align-items: flex-start;
+  padding: var(--s6) var(--s7) 0; gap: var(--s5); }
+body[data-theme] .floorview .tabs { margin-top: 0; padding: 3px; gap: 2px; border-radius: var(--r-full); background: var(--soft); }
+body[data-theme] .floorview .tabs button { padding: 6px var(--s4); color: var(--muted); }
+body[data-theme] .floorview .tabs .on { background: var(--paper); color: var(--ink); box-shadow: 0 1px 2px #0000000f; }
+body[data-theme].night .floorview .tabs .on { background: #f6f3ec; color: #2d2c2a; }
+body[data-theme] .floorview .tabs b { font-weight: 500; color: var(--alert); margin-left: 6px; }
+.hero { max-width: 460px; pointer-events: none; }
+.hero .eyebrow { font-size: var(--t-xs); letter-spacing: var(--track-caps); text-transform: uppercase; color: var(--muted);
+  display: flex; align-items: center; gap: var(--s2); }
+.hero .pulse { width: 6px; height: 6px; border-radius: var(--r-full); background: var(--alert); animation: blink 2.4s var(--ease) infinite; }
+body[data-theme] .hero h1 { font-weight: 300; font-size: 32px; line-height: 1.2; margin-top: var(--s3); }
+.hero h1 em { font-style: normal; color: var(--alert); }
+.hero h1 em.calm { color: var(--warn); }
+body[data-theme] .hero .sub { margin: var(--s3) 0 0; font-size: var(--t-md); color: var(--muted); }
+
+/* Ask lives at the bottom centre, like a composer */
+body[data-theme] .floorview .asktop { position: absolute; left: 50%; bottom: 76px; transform: translateX(-50%);
+  width: min(600px, 70%); padding: 0; z-index: 7; }
+body[data-theme] .floorview .asktop form { height: 56px; padding: 0 var(--s2) 0 var(--s5); }
+body[data-theme] .floorview .asktop #suggest { top: auto; bottom: calc(100% + var(--s2)); }
+body[data-theme].night .floorview .asktop form { background: #1a2337d9; backdrop-filter: blur(16px); }
+body[data-theme].night .floorview .asktop form button { background: #f6f3ec; color: #121a2b; }
+
+/* Hairline timeline and one quiet sources line */
+body[data-theme] .floorview .bottom { bottom: var(--s5); left: var(--s7); right: var(--s7); flex-wrap: nowrap; gap: var(--s5); }
+body[data-theme] .floorview .timeline { max-width: none; flex: 1; border: 0; padding-top: 0; }
+body[data-theme] .floorview .timeline .track input { opacity: 0; }
+body[data-theme] .floorview .timeline .track:before { height: 1px; background: color-mix(in srgb, var(--muted) 40%, transparent); }
+body[data-theme] .floorview .timeline .track i { width: 5px; height: 5px; top: 8px; border-radius: var(--r-full); }
+body[data-theme] .floorview .timeline .track .now { width: 1px; height: 11px; top: 5px; background: var(--ink); }
+body[data-theme] .floorview .timeline .ticks { font-size: var(--t-xs); letter-spacing: .04em; }
+body[data-theme] .floorview .sources { margin-left: 0; white-space: nowrap; font-size: var(--t-xs); letter-spacing: .04em; align-self: flex-start; }
+body[data-theme] .floorview .feedline { top: auto; bottom: 150px; right: auto; left: 50%; translate: -50% 0; }
+
+/* Floor labels: small and quiet; only attention gets color */
+body[data-theme] .floorview .who { padding: 3px 9px 3px 7px; font-size: var(--t-xs); font-weight: 400; letter-spacing: .04em; }
+body[data-theme] .floorview .who i { width: 5px; height: 5px; border: 0; box-shadow: none; background: var(--calm); }
+
+/* Side sheet floats as a card instead of a full-height panel */
+body[data-theme] .layout:not(.full) aside { background: var(--paper); color: var(--ink); margin: var(--s5) var(--s5) var(--s5) 0; border: 0; border-radius: var(--r-md); box-shadow: var(--lift); }
+body[data-theme].night .layout:not(.full) aside { box-shadow: 0 24px 60px #0008; }
+
+/* Night field */
+body.night[data-theme] header { background: transparent; border-color: transparent; }
+body.night[data-theme] .canvas, body.night[data-theme] main { background: transparent; }
+body.night[data-theme] {
+  background:
+    radial-gradient(ellipse 70% 55% at 45% 60%, #25335299 0%, transparent 70%),
+    repeating-radial-gradient(ellipse 120% 80% at 50% 112%, transparent 0 13px, #ffffff06 13px 14px),
+    linear-gradient(180deg, #0e1524 0%, #152039 60%, #1b2843 100%) fixed;
+}
+body.night .map { mix-blend-mode: normal; filter: var(--floor) drop-shadow(0 30px 60px #0009); }
+body.night .stage { --floor: saturate(.5) sepia(.18) brightness(.9); }
+body.night select { background-color: var(--paper); color: var(--ink); }
+
+@media (max-width: 760px) {
+  body[data-theme] .floorview .tools { flex-direction: column; padding: var(--s4); gap: var(--s3); }
+  body[data-theme] .hero h1 { font-size: var(--t-lg); }
+  .hero h1 br { display: none; }
+  body[data-theme] .floorview .asktop { width: calc(100% - var(--s6)); bottom: 72px; }
+  body[data-theme] .floorview .bottom { left: var(--s4); right: var(--s4); }
+}
