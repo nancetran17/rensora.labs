@@ -9,6 +9,7 @@ export function createTwin(initialFloor) {
   const s = clone(initialFloor);
   const bed = (id) => s.beds.find((b) => b.id === id);
   const pat = (id) => s.patients.find((p) => p.id === id);
+  const nurse = (id) => s.nurses.find((n) => n.id === id);
 
   function apply(e) {
     s.t = Math.max(s.t, e.t);
@@ -38,6 +39,25 @@ export function createTwin(initialFloor) {
         if (b) { b.status = 'occupied'; b.patientId = p.id; }
         break;
       }
+      case 'nurse_absent': {
+        // Sick call: the nurse stays on the roster as absent and keeps no beds,
+        // so those beds show as uncovered until someone is assigned.
+        const n = nurse(e.nurseId);
+        if (n) { n.status = 'absent'; n.assignedBedIds = []; }
+        break;
+      }
+      case 'nurse_arrive': {
+        // A nurse joins mid-shift (e.g. a float). Keep the nurse object as sent,
+        // including float: true; replace if the same id is already on the roster.
+        const incoming = e.payload && e.payload.nurse;
+        if (!incoming || !incoming.id) break;
+        const n = clone(incoming);
+        if (!Array.isArray(n.assignedBedIds)) n.assignedBedIds = [];
+        const i = s.nurses.findIndex((x) => x.id === n.id);
+        if (i >= 0) s.nurses[i] = n; else s.nurses.push(n);
+        break;
+      }
+      // order and task_action events don't change floor state yet; they fall through to default.
       // TODO(twin agents): nurse_assign and bed_status are not handled yet, so the twin's
       // assignments and cleaned beds drift from reality. The scorecard's state_accuracy shows it.
       default:
