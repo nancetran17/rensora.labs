@@ -87,3 +87,25 @@ body[data-theme] dialog::backdrop { background: #2d2c2a33; backdrop-filter: blur
 body[data-theme] .demo { background: var(--soft); border-color: var(--line); }
 body[data-theme] .onboard, body[data-theme] section { background: transparent; }
 body[data-theme] .choice.on { background: var(--soft); border-color: var(--ink); }
+
+/* Logo type: Jost like the RENSORA wordmark. Light weights, calm headings, spaced capitals for labels. */
+@font-face { font-family: Jost; src: url(jost.woff2) format("woff2"); font-weight: 300 600; font-display: swap; }
+body[data-theme] { font-family: Jost, Inter, sans-serif; font-size: 15px; }
+body[data-theme] h1, body[data-theme] h2 { font-weight: 400; letter-spacing: .4px; }
+body[data-theme] h1 { font-size: clamp(25px, 2.1vw, 34px); }
+body[data-theme] h2 { font-size: 24px; }
+body[data-theme] h3 { font-size: 12.5px; font-weight: 500; letter-spacing: 2.4px; text-transform: uppercase; color: var(--ink); }
+body[data-theme] b, body[data-theme] strong { font-weight: 500; }
+body[data-theme] button, body[data-theme] select { font-weight: 400; letter-spacing: .2px; }
+body[data-theme] p { color: var(--muted); line-height: 1.6; }
+body[data-theme] nav button { font-size: 12.5px; font-weight: 400; letter-spacing: 2.4px; text-transform: uppercase; }
+body[data-theme] svg { stroke-width: 1.5; }
+body[data-theme] .green { font-size: 12.5px; font-weight: 500; letter-spacing: 2.6px; text-transform: uppercase; border-radius: 999px; }
+body[data-theme] .tag, body[data-theme] .live-badge, body[data-theme] .label { font-size: 10.5px; font-weight: 500; letter-spacing: 2.2px; text-transform: uppercase; }
+body[data-theme] .pri { font-weight: 500; letter-spacing: 1.4px; }
+body[data-theme] .todo.late time, body[data-theme] .sources small, body[data-theme] .steps li.on, body[data-theme] .steps li.done,
+body[data-theme] .todo-done summary, body[data-theme] button.avatar { font-weight: 500; }
+body[data-theme] button.avatar { letter-spacing: 1.2px; font-size: 13px; }
+body[data-theme] .pin, body[data-theme] .who { font-weight: 500; letter-spacing: .3px; }
+body[data-theme] .tabs button { font-size: 12px; letter-spacing: 1.6px; text-transform: uppercase; }
+body[data-theme] nav svg { display: none; }
