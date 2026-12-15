@@ -360,3 +360,19 @@ body.night .roomcam .feed { filter: grayscale(.6) contrast(1.15) brightness(.7) 
 @keyframes camflicker { 50% { opacity: .85; } }
 @keyframes recblink { 50% { opacity: .2; } }
 @media (prefers-reduced-motion: reduce) { .roomcam .feed, .roomcam .scan, .roomcam .rec { animation: none; } }
+
+/* V1 crispness: show the floor render as is (no sepia wash), a bit larger, sharper scaling */
+body[data-theme] { --floor: none; }
+body.night .stage { --floor: saturate(.9) brightness(.96); }
+body[data-theme] .map { mix-blend-mode: normal; }
+body[data-theme] .stage .map:not(.room)::before { image-rendering: -webkit-optimize-contrast; }
+@media (min-width: 761px) {
+  body[data-theme] .floorview .stage { inset: 19% 2% 12%; }
+  body[data-theme] .floorview .map { width: min(100%, calc(66dvh * 1.776)); }
+}
+
+/* Where am I: building / floor reads as one clear path */
+body[data-theme] .floorview .hero .picker { gap: var(--s2); }
+body[data-theme] .floorview .hero .pick { color: var(--ink); font-weight: 500; font-size: 15px; }
+body[data-theme] .floorview .hero .slash { color: var(--muted); font-weight: 300; font-size: 18px; margin: 0 2px; }
+@media (min-width: 761px) { body[data-theme] .floorview .stage { inset: 19% 2% 14%; } }

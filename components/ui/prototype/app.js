@@ -2266,6 +2266,7 @@ function render() {
   lucide.createIcons();
   centerFilters();
   requestAnimationFrame(centerFilters);
+  watchCenter();
 }
 // The filters sit exactly halfway between the building/floor picker and the sources pill.
 function centerFilters() {
@@ -2283,6 +2284,13 @@ function centerFilters() {
   t.style.left = mid - tb.offsetWidth / 2 - tb.offsetLeft + "px";
 }
 addEventListener("resize", centerFilters);
+// re-center whenever the picker, filters or sources change width (fonts loading, labels changing)
+const centerRO = typeof ResizeObserver === "function" ? new ResizeObserver(() => centerFilters()) : null;
+function watchCenter() {
+  if (!centerRO) return;
+  centerRO.disconnect();
+  document.querySelectorAll(".floorview .hero .picker, .floorview .tabs, .floorview .srctop .sources, .floorview .timeline .track").forEach((el) => centerRO.observe(el));
+}
 document.fonts?.ready.then(centerFilters);
 // Show the real shift when it's reachable; otherwise (or after 3 s) keep the built-in sample so the demo never breaks.
 Promise.race([loadShift(), new Promise((r) => setTimeout(r, 3000, null))])
@@ -2657,7 +2665,7 @@ function placePicker() {
   let fl = pickB === 0 ? "Floor 5 · Med-Surg" : "Pick a floor";
   let bm = picker === "b" ? menu : "", fm = picker === "f" ? menu : "";
   return '<span class="picker">' +
-    '<span class="pickwrap"><button class="pick" aria-haspopup="menu" aria-expanded="' + (picker === "b") + '" onclick="event.stopPropagation();picker=picker===\'b\'?null:\'b\';render()">' + buildings[pickB].name + icon("chevron-down") + "</button>" + bm + "</span>" +
+    '<span class="pickwrap"><button class="pick" aria-haspopup="menu" aria-expanded="' + (picker === "b") + '" onclick="event.stopPropagation();picker=picker===\'b\'?null:\'b\';render()">' + buildings[pickB].name + icon("chevron-down") + "</button>" + bm + "</span>" + '<span class="slash">/</span>' +
     '<span class="pickwrap"><button class="pick" aria-haspopup="menu" aria-expanded="' + (picker === "f") + '" onclick="event.stopPropagation();picker=picker===\'f\'?null:\'f\';render()">' + fl + icon("chevron-down") + "</button>" + fm + "</span>" +
     "</span>";
 }
