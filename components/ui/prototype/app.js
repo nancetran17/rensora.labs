@@ -187,7 +187,7 @@ function adapt(d) {
 }
 function attentionList() {
   return live && !day
-    ? live.order.filter((n) => !resolved.has(n))
+    ? live.order.filter((n) => !resolved.has(n) && acts[n] !== "done")
     : rooms.filter(issue);
 }
 function bedState(n) {
@@ -239,7 +239,9 @@ let page = "Floor",
   pair = "B and C",
   census = 22,
   playing,
-  toastTimer;
+  toastTimer,
+  acts = {},
+  actionLog = [];
 const sick = "What if two nurses call in sick tomorrow?",
   float = "What if we bring in a float nurse at 10 AM?",
   attention = "What needs my attention right now?",
@@ -537,14 +539,55 @@ const discharges = [
 ];
 function issue(n) {
   if (live && !day)
-    return live.alerts[n] && !resolved.has(n) ? kindName(live.alerts[n]) : "";
-  return day
+    return live.alerts[n] && !resolved.has(n) && acts[n] !== "done" ? kindName(live.alerts[n]) : "";
+  let t = day
     ? discharges.find((d) => d[0] === n)?.[1] || ""
     : n === 6 && !done
       ? "Pain reassessment"
       : n === 9 && !booked
         ? "Transport not booked"
         : "";
+  return acts[n] === "done" ? "" : t;
+}
+// Human review of agent suggestions. Names match the coming task_action event:
+// action is one of approve, decline, done.
+const past = { approve: "approved", decline: "declined", done: "marked done" };
+function taskAction(n, action) {
+  let title = issue(n);
+  if (!title) return;
+  acts[n] = action === "approve" ? "approved" : action === "decline" ? "declined" : "done";
+  actionLog.unshift({
+    type: "task_action",
+    action,
+    task_id: "5W-" + num(n),
+    title,
+    by: profile ? profile.persona : "Charge RN",
+    at: clock(shift),
+  });
+  render();
+  toast(title + " · " + roomName(n) + " " + past[action]);
+}
+function actionLogPanel() {
+  return (
+    '<section class="log" aria-labelledby="log-h"><h3 id="log-h">Action log</h3><ol aria-live="polite">' +
+    (actionLog
+      .map(
+        (e) =>
+          "<li><small>" +
+          e.at +
+          "</small> " +
+          esc(e.by) +
+          " " +
+          past[e.action] +
+          ": " +
+          esc(e.title.toLowerCase()) +
+          " " +
+          e.task_id +
+          "</li>",
+      )
+      .join("") || '<li class="empty">No actions yet. Approve or decline a suggestion to log it.</li>') +
+    "</ol></section>"
+  );
 }
 function task(n) {
   let title = issue(n);
@@ -615,8 +658,25 @@ function task(n) {
           : b("Book transport", "book()") +
             b("Order log", "historyLog(9)", "bare"),
     ) +
+    (day ? "" : review(n)) +
     "</section>"
   );
+}
+function review(n) {
+  let s = acts[n],
+    what = esc(issue(n) + " " + roomName(n));
+  return s === "approved"
+    ? '<div class="group review">' +
+        tag("Approved") +
+        '<button class="green" aria-label="Done: ' + what + '" onclick="taskAction(' + n + ",'done')\">" +
+        icon("check-check") + "Done</button></div>"
+    : s === "declined"
+      ? '<div class="group review">' + tag("Declined") + "</div>"
+      : '<div class="group review" role="group" aria-label="Review suggestion">' +
+        '<button class="green" aria-label="Approve: ' + what + '" onclick="taskAction(' + n + ",'approve')\">" +
+        icon("check") + "Approve</button>" +
+        '<button aria-label="Decline: ' + what + '" onclick="taskAction(' + n + ",'decline')\">" +
+        icon("x") + "Decline</button></div>";
 }
 function book() {
   booked = true;
@@ -875,19 +935,25 @@ function sidebar() {
     );
   let items = attentionList(),
     occupied = live ? Object.keys(live.patients).length : 22,
-    total = live ? Object.keys(live.beds).length : 24;
+    total = live ? Object.keys(live.beds).length : 24,
+    open = day ? items : items.filter((n) => !acts[n]),
+    working = day ? [] : items.filter((n) => acts[n] === "approved");
   return (
     h(
       (day ? "Discharge rush" : "Needs attention") +
         ' <span class="count">' +
-        items.length +
+        open.length +
         "</span>",
     ) +
     (day
       ? p("Six orders signed · Two patients ready") +
         b("Compare transport coverage", "simulation('transport')", "green") +
         items.map(roomLink).join("")
-      : items.map(task).join("") || p("All open items resolved.")) +
+      : open.map(task).join("") || p("All open items resolved.")) +
+    (working.length
+      ? h('In progress <span class="count">' + working.length + "</span>") +
+        working.map(task).join("")
+      : "") +
     (!day && !decline && moved < 0 && !live
       ? b(
           icon("users") + "Review incoming admissions" + icon("chevron-right"),
@@ -897,6 +963,7 @@ function sidebar() {
       : moved >= 0
         ? staff(moved)
         : "") +
+    (day ? "" : actionLogPanel()) +
     '<section class="summary">' +
     sub("Floor summary") +
     row("Occupied beds", "<b>" + occupied + " / " + total + "</b>") +
