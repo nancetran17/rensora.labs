@@ -52,6 +52,12 @@ let names = [
   vacant = (n) => (live ? !live.patients[n] : n > 22),
   roleOf = (i) => (live ? live.roles[i] : i === 3 ? "Float RN" : "RN"),
   roomName = (n) => "Room " + num(n),
+  bedId = (n) => "5W-" + num(n),
+  patientId = (n) => (live ? live.patients[n]?.id || "" : "P-0" + num(n)),
+  acuity = (n) =>
+    live
+      ? live.patients[n]?.acuity || 0
+      : [2, 3, 2, 4, 1, 3, 2, 2, 3, 2, 4, 2, 1, 3, 2, 3, 2, 2, 4, 1, 3, 2][n - 1],
   dialog = $("dialog");
 // Shift data from the real pipeline (simulation -> twin + agents). null = the built-in sample shift.
 let live = null;
@@ -238,6 +244,8 @@ let page = "Floor",
   absent = 2,
   pair = "B and C",
   census = 22,
+  hits = [],
+  out = -1,
   playing,
   toastTimer,
   acts = {},
@@ -265,6 +273,7 @@ function go(v) {
   room = 0;
   zoom = 1;
   question = "";
+  hits = [];
   layer = "All areas";
   if (v === "Predict") {
     mode = "ed";
@@ -279,6 +288,7 @@ function go(v) {
 }
 function view(a, n = 0) {
   question = "";
+  hits = [];
   panel = a;
   room = a === "room" ? n : 0;
   if (a === "staff") nurse = n;
@@ -292,11 +302,12 @@ function askBar() {
       : room
         ? ["Who is assigned?", "Show room activity", attention]
         : [
+            "Where is P-006?",
+            "Who has 5W-12?",
+            "What’s next for RN B?",
+            "Uncovered beds",
             attention,
             sick,
-            ed,
-            "Who can take the next admit?",
-            "Where is " + names[live ? (live.rn[0] ?? 0) : 0].split(" ")[0] + "?",
           ];
   return (
     '<form onsubmit="event.preventDefault();ask(this.q.value)">' +
@@ -392,6 +403,7 @@ function floor() {
   let html = rooms
     .map((n) => {
       let [x, y] = coords(n),
+        on = hits.includes(n),
         pt = live?.patients[n],
         label =
           roomName(n) +
@@ -399,9 +411,13 @@ function floor() {
             ? pt
               ? " · " + txt(pt.alias) + " · acuity " + txt(pt.acuity)
               : " · Vacant"
-            : "");
+            : "") +
+          (on ? " · matches your question" : "");
       return (
-        '<button class="hit" title="' +
+        (on ? spot(x, y, "ask") : "") +
+        '<button class="hit' +
+        (on ? " match" : "") +
+        '" title="' +
         label +
         '" aria-label="' +
         label +
@@ -773,6 +789,7 @@ function staff(i) {
       (moved === i ? "C" : stations[i]) +
       " · " +
       roleOf(i) +
+      (out === i ? " · Called out" : "") +
       "</small></span>" +
       icon("chevron-right"),
     "view('staff'," + i + ")",
@@ -883,12 +900,14 @@ function sidebar() {
       tag("Station " + station(room)) +
       (vacant(room)
         ? h("Vacant · " + bedState(room))
-        : (live ? patientInfo(room) : sub("Occupied · Patient P-1" + num(room))) +
-          b(
-            "Assigned to " + names[owner(room)] + ", " + roleOf(owner(room)) + " →",
-            "view('staff'," + owner(room) + ")",
-            "link",
-          )) +
+        : (live ? patientInfo(room) : sub("Occupied · Patient " + patientId(room) + " · Acuity " + acuity(room))) +
+          (out === owner(room)
+            ? '<div class="label redtext">Uncovered · ' + names[out] + " called out</div>"
+            : b(
+                "Assigned to " + names[owner(room)] + ", " + roleOf(owner(room)) + " →",
+                "view('staff'," + owner(room) + ")",
+                "link",
+              ))) +
       task(room) +
       (room === 6 && contact && !done && !day && !live
         ? b("Confirm completion", "done=true;render()")
@@ -967,7 +986,7 @@ function sidebar() {
     '<section class="summary">' +
     sub("Floor summary") +
     row("Occupied beds", "<b>" + occupied + " / " + total + "</b>") +
-    row(live ? "Staff on shift" : "Nurses on shift", "<b>" + names.length + "</b>") +
+    row(live ? "Staff on shift" : "Nurses on shift", "<b>" + (names.length - (out < 0 ? 0 : 1)) + "</b>") +
     row(
       "<small>" +
         (live ? "Synthetic shift data · seed " + txt(live.seed) : "Synthetic demo") +
@@ -1115,6 +1134,7 @@ function ask(raw) {
   }
   clearInterval(playing);
   playing = null;
+  if (lookup(q, raw)) return render();
   if (/float|bring in|extra nurse/.test(q)) {
     if (mode === "ed" && page === "Simulate") return simulation("ed");
     let match = q.match(/(\d{1,2})(?::(\d\d))?\s*(am|pm)?/);
@@ -1155,15 +1175,10 @@ function ask(raw) {
   panel = "answer";
   question = raw;
   let items = attentionList();
-  if (n && n <= 24)
-    answer =
-      roomLink(n) +
-      p(
-        vacant(n)
-          ? "Vacant"
-          : names[owner(n)] + ", " + roleOf(owner(n)) + " · Station " + station(n),
-      ) +
-      events(n);
+  if (n && n <= 24) {
+    hits = [n];
+    answer = bedCard(n) + sub("Recent activity") + events(n);
+  }
   else if (/help kim|take.*admit|available nurse|can help/.test(q))
     answer =
       (live
@@ -1176,7 +1191,10 @@ function ask(raw) {
         : sub("Review float coverage") +
           staff(3) +
           (!day && moved < 0 ? b("Review proposal", "move()", "green") : ""));
-  else if (i >= 0) answer = staff(i) + roster(i).map(roomLink).join("");
+  else if (i >= 0) {
+    hits = roster(i);
+    answer = staff(i) + roster(i).map(roomLink).join("");
+  }
   else if (/pump|equipment|device/.test(q)) {
     layer = "Equipment";
     answer =
@@ -1191,6 +1209,7 @@ function ask(raw) {
       items = items.filter((n) =>
         live && !day ? live.alerts[n].priority === "stat" : n === 6 && !day,
       );
+    hits = items;
     answer = h(items.length + " open items") + items.map(task).join("");
   } else if (/staff|nurse|team/.test(q)) return go("Team");
   else if (/beds|occup|capacity/.test(q)) {
@@ -1199,13 +1218,223 @@ function ask(raw) {
       h(open.length + (open.length === 1 ? " bed" : " beds") + " available") +
       open.map(roomLink).join("");
   }
-  else
-    answer =
-      h("I can’t verify that from this demo.") +
-      p("Try a floor question or a staffing scenario.") +
-      b(attention, "ask(attention)") +
-      b(sick, "ask(sick)");
+  else answer = hint();
   render();
+}
+// ---- Ask the floor: answers from the floor and task data below, no AI service ----
+const RANK = { stat: 0, urgent: 1, routine: 2, low: 3 },
+  // [room, priority, minutes from now, what] · synthetic routine work
+  rounds = [
+    [11, "urgent", 10, "Blood glucose check before insulin"],
+    [3, "routine", 20, "Scheduled meds due"],
+    [13, "routine", 25, "Wound dressing change"],
+    [15, "routine", 35, "IV antibiotic due"],
+    [22, "routine", 40, "Vitals due"],
+    [18, "routine", 50, "Scheduled meds due"],
+    [20, "low", 45, "Fall-risk check"],
+    [2, "low", 55, "Hourly rounding"],
+    [7, "low", 60, "Hourly rounding"],
+  ];
+// Nurse covering a bed right now, or -1 when their nurse called out
+function cover(n) {
+  return vacant(n) || out === owner(n) ? -1 : owner(n);
+}
+function nurseStation(i) {
+  return moved === i ? "C" : stations[i];
+}
+// Open tasks on the floor, urgent first, then by due time
+function openTasks() {
+  let list = rounds.map(([n, pr, d, what]) => ({ n, pr, due: shift + d, what }));
+  if (day)
+    discharges.forEach(([n, t]) =>
+      list.push({
+        n,
+        pr: t === "Ready" ? "urgent" : "routine",
+        due: shift + 30,
+        what: "Discharge · " + t,
+      }),
+    );
+  else {
+    if (!done)
+      list.push({ n: 6, pr: "urgent", due: shift - 45, what: "Pain reassessment" });
+    if (!booked)
+      list.push({ n: 9, pr: "routine", due: shift + 20, what: "Book discharge transport" });
+  }
+  return list.sort((a, c) => RANK[a.pr] - RANK[c.pr] || a.due - c.due);
+}
+function taskLine(t, showNurse = true) {
+  let r = cover(t.n),
+    late = t.due < shift;
+  return b(
+    '<span class="pri ' +
+      t.pr +
+      '">' +
+      t.pr +
+      "</span><span>" +
+      roomName(t.n) +
+      " · " +
+      t.what +
+      "<br><small>" +
+      (late ? '<b class="redtext">' + (shift - t.due) + " min overdue</b>" : "Due " + clock(t.due)) +
+      (showNurse ? " · " + (r < 0 ? "No nurse" : names[r]) : "") +
+      "</small></span>" +
+      icon("chevron-right"),
+    "view('room'," + t.n + ")",
+    "list full task",
+  );
+}
+function bedCard(n) {
+  let r = cover(n),
+    mine = openTasks().filter((t) => t.n === n);
+  return (
+    '<section class="card"><div class="label">' +
+    bedId(n) +
+    " · " +
+    roomName(n) +
+    " · Station " +
+    station(n) +
+    "</div>" +
+    (vacant(n)
+      ? sub("Vacant · Ready for admit")
+      : sub("Patient " + patientId(n)) +
+        stat("Acuity", acuity(n) + " of 5" + (acuity(n) >= 4 ? " · high" : "")) +
+        stat(
+          "Nurse",
+          r < 0
+            ? '<span class="redtext">Uncovered · ' + names[owner(n)] + " called out</span>"
+            : names[r] + ", RN",
+        ) +
+        stat("Open tasks", mine.length)) +
+    mine.map((t) => taskLine(t, false)).join("") +
+    b("Open " + roomName(n) + " →", "view('room'," + n + ")", "link") +
+    "</section>"
+  );
+}
+// Nurses named in a question: by first or last name, or "RN B" / "station B"
+function nursesIn(q) {
+  let byName = names
+    .map((x, i) => (x.toLowerCase().split(" ").some((w) => new RegExp("\\b" + w + "\\b").test(q)) ? i : -1))
+    .filter((i) => i >= 0);
+  if (byName.length) return byName;
+  let s = q.match(/\b(?:rn|rns|nurse|nurses|station)\s+([abc])\b/)?.[1];
+  return s ? names.map((_, i) => i).filter((i) => nurseStation(i) === s.toUpperCase()) : [];
+}
+function hint() {
+  return (
+    '<section class="card">' +
+    h("I can’t answer that one yet") +
+    p("Ask the floor about beds, patients, nurses and open work. Try:") +
+    [
+      "Where is P-006?",
+      "Who has 5W-12?",
+      "What’s next?",
+      "What’s next for RN B?",
+      "Uncovered beds",
+      attention,
+    ]
+      .map((x) => b(x, "ask(this.innerText)", "list full"))
+      .join("") +
+    "</section>"
+  );
+}
+function callOut(i) {
+  out = i;
+  ask("uncovered");
+  toast(i < 0 ? "Call-out undone" : "Demo call-out · " + names[i]);
+}
+// Handles the Ask-the-floor questions. Returns true when it answered.
+function lookup(q, raw) {
+  let pat = q.match(/\bp-?\s*(\d{1,4})\b/),
+    bed = q.match(/\b5\s*w-?\s*(\d{1,2})\b|\bbed\s*(\d{1,2})\b/),
+    who = nursesIn(q),
+    show = (a, list = []) => {
+      go("Floor");
+      panel = "answer";
+      question = raw;
+      answer = a;
+      hits = list;
+      return true;
+    };
+  if (who.length === 1 && !/what if/.test(q) && /called out|calls out|calling out|out sick|went home/.test(q))
+    return callOut(who[0]), true;
+  if (pat || bed) {
+    let n = pat ? +pat[1] : +(bed[1] || bed[2]);
+    if (pat && live) n = +(rooms.find((r) => bedNo(live.patients[r]?.id) === n) || 0);
+    if (pat && (n < 1 || (!live && n > 22)))
+      return show(
+        '<section class="card">' +
+          h(esc(pat[0].toUpperCase()) + " isn’t on 5 West") +
+          p(live ? "Nobody with that ID is in a bed right now." : "Patients on this floor are P-001 to P-022, one per occupied room.") +
+          "</section>",
+      );
+    if (n < 1 || n > 24)
+      return show(
+        '<section class="card">' +
+          h("5 West has beds 5W-01 to 5W-24") +
+          p("Try a bed in that range, like 5W-12.") +
+          "</section>",
+      );
+    return show(bedCard(n), [n]);
+  }
+  if (/uncover|no nurse|without a nurse|unassigned|not covered|need(s)? a nurse/.test(q)) {
+    let beds = rooms.filter((n) => !vacant(n) && cover(n) < 0);
+    return show(
+      '<section class="card">' +
+        (beds.length
+          ? h(beds.length + " beds with no nurse") +
+            p(names[out] + " called out. These patients need a new nurse:") +
+            beds
+              .map((n) =>
+                b(
+                  "<span>" +
+                    bedId(n) +
+                    " · " +
+                    patientId(n) +
+                    "<br><small>Acuity " +
+                    acuity(n) +
+                    " · " +
+                    ((k) => (k ? k + " open task" + (k > 1 ? "s" : "") : "No open tasks"))(
+                      openTasks().filter((t) => t.n === n).length,
+                    ) +
+                    "</small></span>" +
+                    icon("chevron-right"),
+                  "view('room'," + n + ")",
+                  "list full",
+                ),
+              )
+              .join("") +
+            b("Undo demo call-out", "callOut(-1)", "link")
+          : h("Every occupied bed has a nurse") +
+            p("Nobody has called out this shift. Try a demo sick call to see uncovered beds:") +
+            group(
+              names
+                .map((x, i) => b(x.split(" ")[0] + " calls out", "callOut(" + i + ")"))
+                .join(""),
+            )) +
+        "</section>",
+      beds,
+    );
+  }
+  if (/what('?s| is)? next|whats next|next up|to ?do|open tasks|my tasks|work (list|queue)/.test(q)) {
+    let named = who.length ? who : null,
+      list = openTasks().filter((t) => !named || named.includes(owner(t.n)));
+    let title = named
+      ? named.map((i) => names[i]).join(" & ")
+      : "5 West";
+    return show(
+      '<section class="card">' +
+        h("Next for " + title + ' <span class="count">' + list.length + "</span>") +
+        (named && named.some((i) => i === out)
+          ? '<div class="note">' + names[out] + " called out. Their beds show as uncovered.</div>"
+          : "") +
+        p(named ? "Open tasks, urgent first" : "All open tasks on the floor, urgent first") +
+        (list.map((t) => taskLine(t, !named || named.length > 1 || named.includes(out))).join("") ||
+          p("Nothing open. All caught up.")) +
+        "</section>",
+      [...new Set(list.map((t) => t.n))],
+    );
+  }
+  return false;
 }
 function forecast(i) {
   if (mode === "transport") {
@@ -1973,7 +2202,9 @@ function render() {
     ? todoUI()
     : ["Simulate", "Predict"].includes(page)
     ? simulationUI()
-    : '<div class="layout"><div class="canvas"><div class="tools">' +
+    : '<div class="layout"><div class="canvas"><div class="asktop">' +
+      askBar() +
+      '</div><div class="tools">' +
       group(
         (room ? b(icon("arrow-left"), "go('Floor')", "bare") : "") +
           "<h1>5 West / " +
@@ -2005,9 +2236,7 @@ function render() {
       b(icon("plus"), "zoom=Math.min(1.6,zoom+.2);render()") +
       b(icon("minus"), "zoom=Math.max(.6,zoom-.2);render()") +
       b(icon("maximize"), "zoom=1;render()") +
-      "</div>" +
-      askBar() +
-      "</div></div><aside>" +
+      "</div></div></div><aside>" +
       sidebar() +
       "</aside></div>";
   lucide.createIcons();
