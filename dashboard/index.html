@@ -587,7 +587,7 @@ function previewUrl(p) { const v = PREVIEWS.get(p.number); return typeof v === '
 async function vercelPreview(p) {
   if (!p.head?.sha) return null;
   const deps = await api(repoApi(`/deployments?sha=${p.head.sha}&per_page=20`));
-  for (const d of deps.filter((x) => !/production|control/i.test(x.environment || ''))) {
+  for (const d of deps.filter((x) => !/production|control|developer/i.test(x.environment || ''))) {
     const st = await api(repoApi(`/deployments/${d.id}/statuses?per_page=1`));
     if (st[0]?.state === 'success' && st[0].environment_url) return st[0].environment_url;
   }

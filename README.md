@@ -120,7 +120,7 @@ Two Vercel projects, both imported from this repo. GitHub still runs the agents,
 | Vercel project | Root directory | Serves | Domain |
 |---|---|---|---|
 | `rensora-app` | `app` (uses `app/vercel.json`) | **the product**: `main` = production, `staging` branch = staging, a preview URL for every PR | `rensoralabs.com` (+ `www`), `staging.rensoralabs.com` (Git branch `staging`) |
-| `rensora-control-room` | repo root (uses `vercel.json`) | control room, `/floor/`, `/prototype/`; builds `main` only | `control.rensoralabs.com` |
+| `rensora-control-room` (yours: `rensoralabsdeveloper`) | repo root (uses `vercel.json`) | control room, `/floor/`, `/prototype/`; builds `main` only | `control.rensoralabs.com` |
 
 The product (`factory/build-app.mjs`) is the whole pipeline, rebuilt on every deploy:
 `/` is the mission-control app (today the ui prototype), `/live/` is the real simulation → twin + agents → ui
@@ -134,7 +134,7 @@ it up on the next merge.
 - Make a deploy hook in that project (Settings → Git → Deploy Hooks, branch `main`) and save it as the GitHub secret
   `VERCEL_DEPLOY_HOOK`. The Scoreboard workflow pings it so the control room rebuilds when tickets change.
 - The review queue's **Preview** button uses each PR's `rensora-app` preview deployment (any project whose name
-  contains "control" is skipped).
+  contains "control" or "developer" is skipped).
 - GitHub Pages keeps working as a backup until you turn it off.
 
 ## One-time setup (repo admin)
