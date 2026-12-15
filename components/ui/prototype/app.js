@@ -21,7 +21,7 @@ const $ = (s) => document.querySelector(s),
     ":" +
     num(m % 60) +
     (m % 1440 >= 720 ? " PM" : " AM");
-const names = [
+let names = [
     "Kim Lee",
     "Alex Lin",
     "Maya Patel",
@@ -39,10 +39,182 @@ const names = [
     [81, 23],
   ],
   rooms = Array.from({ length: 24 }, (_, i) => i + 1),
-  station = (n) => "ABC"[Math.floor((n - 1) / 8)],
-  owner = (n) => (n === 6 ? 0 : n === 4 ? 1 : Math.floor((n - 1) / 4)),
+  station = (n) =>
+    live?.beds[n]?.station || "ABC"[Math.floor((n - 1) / 8)],
+  owner = (n) =>
+    live
+      ? (live.owner[n] ?? 0)
+      : n === 6
+        ? 0
+        : n === 4
+          ? 1
+          : Math.floor((n - 1) / 4),
+  vacant = (n) => (live ? !live.patients[n] : n > 22),
+  roleOf = (i) => (live ? live.roles[i] : i === 3 ? "Float RN" : "RN"),
   roomName = (n) => "Room " + num(n),
   dialog = $("dialog");
+// Shift data from the real pipeline (simulation -> twin + agents). null = the built-in sample shift.
+let live = null;
+const contacted = new Set(),
+  resolved = new Set(),
+  rank = { stat: 0, urgent: 1, routine: 2, low: 3 },
+  kinds = {
+    rapid_assessment: "Rapid assessment",
+    answer_call_light: "Call light",
+    give_med: "Medication due",
+    bed_turnover: "Bed turnover",
+    admit_prep: "Admission prep",
+    discharge_prep: "Discharge prep",
+    rebalance_assignment: "Rebalance assignment",
+    fall_check: "Fall check",
+    other: "Follow-up",
+  },
+  kindName = (t) => kinds[t.kind] || "Follow-up",
+  bedNo = (id) => Number(String(id || "").match(/(\d+)$/)?.[1]) || 0,
+  txt = (v) => esc(String(v ?? ""));
+// Turns /api/shift (or /data/night.json) into what the screen needs. Returns null if the data is unusable.
+function adapt(d) {
+  let f = d && d.floor;
+  if (
+    !f ||
+    !Array.isArray(f.beds) ||
+    !Array.isArray(f.patients) ||
+    !Array.isArray(f.nurses) ||
+    !f.beds.length ||
+    !f.nurses.length
+  )
+    return null;
+  let beds = {},
+    patients = {},
+    owner = {},
+    alerts = {},
+    log = {},
+    load = [],
+    byId = {};
+  for (let x of f.beds) {
+    let n = bedNo(x && x.id);
+    if (n >= 1 && n <= 24) beds[n] = x;
+  }
+  for (let x of f.patients) if (x && x.id) byId[x.id] = x;
+  for (let n in beds) {
+    let x = beds[n],
+      pt = x.status === "occupied" && byId[x.patientId];
+    if (pt && pt.status !== "discharged") patients[n] = pt;
+  }
+  let nurses = f.nurses.filter((x) => x && x.id),
+    idx = Object.fromEntries(nurses.map((x, i) => [x.id, i])),
+    tasks = (Array.isArray(d.tasks) ? d.tasks : []).filter(
+      (t) => t && beds[bedNo(t.bedId)],
+    ),
+    give = (n, i) => {
+      if (!(n in owner) && i != null) {
+        owner[n] = i;
+        load[i] = (load[i] || 0) + 1;
+      }
+    };
+  // Assignments: the roster first, then whoever the agents send that bed's work to, then balance by station.
+  nurses.forEach((x, i) =>
+    (x.assignedBedIds || []).forEach((id) => beds[bedNo(id)] && give(bedNo(id), i)),
+  );
+  for (let t of tasks) give(bedNo(t.bedId), idx[t.assigneeId]);
+  let rns = nurses
+    .map((x, i) => i)
+    .filter((i) => nurses[i].role === "bedside");
+  if (!rns.length) rns = nurses.map((x, i) => i);
+  for (let n of rooms)
+    if (beds[n] && !(n in owner)) {
+      let pool = rns.filter((i) => nurses[i].station === beds[n].station);
+      give(
+        n,
+        (pool.length ? pool : rns).reduce((a, i) =>
+          (load[i] || 0) < (load[a] || 0) ? i : a,
+        ),
+      );
+    }
+  for (let t of tasks) {
+    let n = bedNo(t.bedId);
+    (log[n] = log[n] || []).push(t);
+    if (!(rank[t.priority] <= 1)) continue;
+    let a = alerts[n];
+    if (
+      !a ||
+      rank[t.priority] < rank[a.priority] ||
+      (t.priority === a.priority && Number(t.t) >= Number(a.t))
+    )
+      alerts[n] = { ...t, count: (a ? a.count : 0) + 1 };
+    else a.count++;
+  }
+  for (let n in log) log[n].sort((a, b) => b.t - a.t);
+  let acuity = (n) => patients[n]?.acuity || 0,
+    start = d.scenario === "day" ? 420 : 1140,
+    spots = {
+      A: [[27, 61], [21, 55], [33, 66], [15, 50]],
+      B: [[53, 45], [46, 46], [59, 41], [40, 50]],
+      C: [[75, 30], [81, 23], [69, 35], [87, 19]],
+    },
+    seen = { A: 0, B: 0, C: 0 },
+    st = (x) => (spots[x.station] ? x.station : "B");
+  return {
+    beds,
+    patients,
+    owner,
+    alerts,
+    log,
+    start,
+    seed: d.seed,
+    shift: start + Math.round(Number(f.t) || 0),
+    // urgent first: stat before urgent, then sicker patients, then the newest alert
+    order: Object.keys(alerts)
+      .map(Number)
+      .sort(
+        (a, b) =>
+          rank[alerts[a].priority] - rank[alerts[b].priority] ||
+          acuity(b) - acuity(a) ||
+          alerts[b].t - alerts[a].t,
+      ),
+    names: nurses.map((x) =>
+      txt(
+        String(x.alias || x.id).replace(/^(charge nurse|nurse|rn|tech)\s+/i, ""),
+      ),
+    ),
+    roles: nurses.map((x) =>
+      x.role === "charge" ? "Charge RN" : x.role === "tech" ? "Tech" : "RN",
+    ),
+    stations: nurses.map(st),
+    pts: nurses.map((x) => spots[st(x)][seen[st(x)]++ % 4]),
+    rn: rns,
+  };
+}
+function attentionList() {
+  return live && !day
+    ? live.order.filter((n) => !resolved.has(n))
+    : rooms.filter(issue);
+}
+function bedState(n) {
+  let s = live?.beds[n]?.status;
+  return s === "dirty" ? "Needs cleaning" : s === "blocked" ? "Blocked" : "Ready";
+}
+function patientInfo(n) {
+  let pt = live.patients[n];
+  return (
+    sub("Occupied · " + txt(pt.alias)) +
+    p(txt(pt.id) + " · " + txt(pt.age) + " y · " + txt(pt.diagnosis)) +
+    stat("Acuity", txt(pt.acuity) + " of 5")
+  );
+}
+async function getJSON(u) {
+  let r = await fetch(u, { signal: AbortSignal.timeout?.(4000) });
+  if (!r.ok) throw new Error(u + " " + r.status);
+  return r.json();
+}
+async function loadShift() {
+  for (let u of ["/api/shift?scenario=night", "/data/night.json"])
+    try {
+      let l = adapt(await getJSON(u));
+      if (l) return l;
+    } catch {}
+  return null;
+}
 let page = "Floor",
   panel = "",
   layer = "All areas",
@@ -122,7 +294,7 @@ function askBar() {
             sick,
             ed,
             "Who can take the next admit?",
-            "Where is Kim?",
+            "Where is " + names[live ? (live.rn[0] ?? 0) : 0].split(" ")[0] + "?",
           ];
   return (
     '<form onsubmit="event.preventDefault();ask(this.q.value)">' +
@@ -194,12 +366,12 @@ function map(content, r = false) {
   );
 }
 function floor() {
-  if (room > 22)
+  if (room && vacant(room))
     return map(
       spot(...coords(room), "ok") +
         pin(
           ...coords(room),
-          roomName(room) + " · Ready",
+          roomName(room) + " · " + bedState(room),
           "historyLog(room)",
           "green",
         ),
@@ -217,12 +389,20 @@ function floor() {
     );
   let html = rooms
     .map((n) => {
-      let [x, y] = coords(n);
+      let [x, y] = coords(n),
+        pt = live?.patients[n],
+        label =
+          roomName(n) +
+          (live
+            ? pt
+              ? " · " + txt(pt.alias) + " · acuity " + txt(pt.acuity)
+              : " · Vacant"
+            : "");
       return (
         '<button class="hit" title="' +
-        roomName(n) +
+        label +
         '" aria-label="' +
-        roomName(n) +
+        label +
         '" style="--x:' +
         x +
         "%;--y:" +
@@ -297,11 +477,27 @@ function floor() {
       "green",
       12,
     );
-  if (!day && !done)
+  if (live && !day)
+    html += attentionList()
+      .slice(0, 4)
+      .map((n) => {
+        let hot = live.alerts[n].priority === "stat";
+        return (
+          spot(...coords(n), hot ? "red" : "") +
+          pin(
+            ...coords(n),
+            num(n) + " · " + issue(n),
+            "view('room'," + n + ")",
+            hot ? "hot" : "warm",
+          )
+        );
+      })
+      .join("");
+  if (!live && !day && !done)
     html +=
       spot(16, 82, "red") +
       pin(16, 82, "06 · 45m overdue", "view('room',6)", "hot");
-  if (!day && !booked)
+  if (!live && !day && !booked)
     html +=
       spot(81, 44) + pin(81, 44, "09 · Transport", "view('room',9)", "warm");
   if (day)
@@ -340,6 +536,8 @@ const discharges = [
   [21, "Transport"],
 ];
 function issue(n) {
+  if (live && !day)
+    return live.alerts[n] && !resolved.has(n) ? kindName(live.alerts[n]) : "";
   return day
     ? discharges.find((d) => d[0] === n)?.[1] || ""
     : n === 6 && !done
@@ -351,6 +549,44 @@ function issue(n) {
 function task(n) {
   let title = issue(n);
   if (!title) return "";
+  if (live && !day) {
+    let a = live.alerts[n],
+      o = owner(n),
+      hot = a.priority === "stat",
+      pt = live.patients[n];
+    return (
+      '<section><div class="label ' +
+      (hot ? "redtext" : "amber") +
+      '">' +
+      roomName(n) +
+      " · " +
+      (hot ? "STAT" : "Urgent") +
+      (a.count > 1 ? " · " + a.count + " alerts" : "") +
+      "</div>" +
+      row(
+        sub(title),
+        b(icon("arrow-up-right"), "view('room'," + n + ")", "bare"),
+      ) +
+      p(
+        txt(a.reason) +
+          "<br>" +
+          (pt ? txt(pt.alias) + " · acuity " + txt(pt.acuity) + " · " : "") +
+          clock(live.start + Number(a.t)) +
+          " · " +
+          names[o] +
+          ", " +
+          roleOf(o),
+      ) +
+      group(
+        b(
+          contacted.has(n) ? "View message" : "Contact " + names[o],
+          "message(" + n + ")",
+          "green",
+        ) + b("Task log", "historyLog(" + n + ")"),
+      ) +
+      "</section>"
+    );
+  }
   return (
     '<section><div class="label ' +
     (n === 6 && !day ? "redtext" : "amber") +
@@ -387,7 +623,32 @@ function book() {
   render();
   toast("Demo transport booked · Room 09");
 }
-function message() {
+function message(n = 6) {
+  if (live && !day) {
+    let o = owner(n),
+      a = live.alerts[n];
+    return modal(
+      names[o] + ", " + roleOf(o),
+      p(roomName(n) + " · " + (a ? kindName(a) : "Follow-up")) +
+        '<div class="note">Can you check on ' +
+        roomName(n) +
+        "?" +
+        (a ? " " + txt(a.reason) + "." : "") +
+        "</div><br>" +
+        (contacted.has(n)
+          ? p("Sent in simulation") +
+            b(
+              "Confirm completion",
+              "resolved.add(" + n + ");dialog.close();render();toast('Marked done in demo')",
+              "wide",
+            )
+          : b(
+              "Send demo message",
+              "contacted.add(" + n + ");dialog.close();render();toast('Demo message sent')",
+              "green wide",
+            )),
+    );
+  }
   modal(
     "Kim Lee, RN",
     p("Room 06 · Pain reassessment") +
@@ -403,7 +664,18 @@ function message() {
 }
 function events(n) {
   return (
-    day
+    live && !day
+      ? [
+          ...(resolved.has(n) ? [["Demo", "Marked done"]] : []),
+          ...(contacted.has(n) ? [["Demo", names[owner(n)] + " contacted"]] : []),
+          ...(live.log[n] || [])
+            .slice(0, 6)
+            .map((t) => [
+              clock(live.start + Number(t.t)),
+              kindName(t) + " · " + txt(t.reason),
+            ]),
+        ]
+      : day
       ? issue(n)
         ? [["11:00 AM", "Discharge order signed"]]
         : []
@@ -421,7 +693,12 @@ function events(n) {
             ]
           : []
   )
-    .concat([[day ? "7:00 AM" : "7:00 PM", names[owner(n)] + " assigned"]])
+    .concat([
+      [
+        day ? "7:00 AM" : live ? clock(live.start) : "7:00 PM",
+        names[owner(n)] + " assigned",
+      ],
+    ])
     .map(([t, v]) => stat("<small>" + t + "</small>", v))
     .join("");
 }
@@ -435,7 +712,7 @@ function staff(i) {
       "<br><small>Station " +
       (moved === i ? "C" : stations[i]) +
       " · " +
-      (i === 3 ? "Float RN" : "RN") +
+      roleOf(i) +
       "</small></span>" +
       icon("chevron-right"),
     "view('staff'," + i + ")",
@@ -460,7 +737,7 @@ function team(i) {
   );
 }
 function roster(i) {
-  return rooms.filter((n) => owner(n) === i && n <= 22);
+  return rooms.filter((n) => owner(n) === i && !vacant(n));
 }
 function back(title) {
   return row(h(title), b(icon("x"), "go('Floor')", "bare"));
@@ -524,7 +801,7 @@ function sidebar() {
     return (
       back(names[nurse]) +
       tag(
-        (nurse === 3 ? "Float RN" : "RN") +
+        roleOf(nurse) +
           " · Station " +
           (moved === nurse ? "C" : stations[nurse]),
       ) +
@@ -544,17 +821,20 @@ function sidebar() {
     return (
       back(roomName(room)) +
       tag("Station " + station(room)) +
-      (room > 22
-        ? h("Vacant · Ready")
-        : sub("Occupied · Patient P-1" + num(room)) +
+      (vacant(room)
+        ? h("Vacant · " + bedState(room))
+        : (live ? patientInfo(room) : sub("Occupied · Patient P-1" + num(room))) +
           b(
-            "Assigned to " + names[owner(room)] + ", RN →",
+            "Assigned to " + names[owner(room)] + ", " + roleOf(owner(room)) + " →",
             "view('staff'," + owner(room) + ")",
             "link",
           )) +
       task(room) +
-      (room === 6 && contact && !done && !day
+      (room === 6 && contact && !done && !day && !live
         ? b("Confirm completion", "done=true;render()")
+        : "") +
+      (live && !day && issue(room) && contacted.has(room)
+        ? b("Confirm completion", "resolved.add(room);render()")
         : "") +
       sub("Recent activity") +
       events(room)
@@ -562,9 +842,9 @@ function sidebar() {
   if (page === "Team")
     return (
       h("Care team") +
-      p("5 West · 6 nurses on shift") +
+      p("5 West · " + names.length + " staff on shift") +
       names.map((_, i) => staff(i)).join("") +
-      (!day && moved < 0
+      (!day && moved < 0 && !live
         ? b("Review staffing proposal", "move()", "green wide")
         : "")
     );
@@ -593,7 +873,9 @@ function sidebar() {
         .join("") +
       b("Copy handoff", "copyReport()", "green")
     );
-  let items = rooms.filter(issue);
+  let items = attentionList(),
+    occupied = live ? Object.keys(live.patients).length : 22,
+    total = live ? Object.keys(live.beds).length : 24;
   return (
     h(
       (day ? "Discharge rush" : "Needs attention") +
@@ -606,7 +888,7 @@ function sidebar() {
         b("Compare transport coverage", "simulation('transport')", "green") +
         items.map(roomLink).join("")
       : items.map(task).join("") || p("All open items resolved.")) +
-    (!day && !decline && moved < 0
+    (!day && !decline && moved < 0 && !live
       ? b(
           icon("users") + "Review incoming admissions" + icon("chevron-right"),
           "move()",
@@ -617,10 +899,12 @@ function sidebar() {
         : "") +
     '<section class="summary">' +
     sub("Floor summary") +
-    row("Occupied beds", "<b>22 / 24</b>") +
-    row("Nurses on shift", "<b>6</b>") +
+    row("Occupied beds", "<b>" + occupied + " / " + total + "</b>") +
+    row(live ? "Staff on shift" : "Nurses on shift", "<b>" + names.length + "</b>") +
     row(
-      "<small>Synthetic demo</small>",
+      "<small>" +
+        (live ? "Synthetic shift data · seed " + txt(live.seed) : "Synthetic demo") +
+        "</small>",
       b("Reset shift", "location.reload()", "link"),
     ) +
     "</section>"
@@ -803,17 +1087,28 @@ function ask(raw) {
   go("Floor");
   panel = "answer";
   question = raw;
-  let items = rooms.filter(issue);
+  let items = attentionList();
   if (n && n <= 24)
     answer =
       roomLink(n) +
-      p(n > 22 ? "Vacant" : names[owner(n)] + ", RN · Station " + station(n)) +
+      p(
+        vacant(n)
+          ? "Vacant"
+          : names[owner(n)] + ", " + roleOf(owner(n)) + " · Station " + station(n),
+      ) +
       events(n);
   else if (/help kim|take.*admit|available nurse|can help/.test(q))
     answer =
-      sub("Review float coverage") +
-      staff(3) +
-      (!day && moved < 0 ? b("Review proposal", "move()", "green") : "");
+      (live
+        ? sub("Lightest assignment") +
+          staff(
+            live.rn.reduce((a, i) =>
+              roster(i).length < roster(a).length ? i : a,
+            ),
+          )
+        : sub("Review float coverage") +
+          staff(3) +
+          (!day && moved < 0 ? b("Review proposal", "move()", "green") : ""));
   else if (i >= 0) answer = staff(i) + roster(i).map(roomLink).join("");
   else if (/pump|equipment|device/.test(q)) {
     layer = "Equipment";
@@ -825,11 +1120,18 @@ function ask(raw) {
       q,
     )
   ) {
-    if (/overdue|late/.test(q)) items = items.filter((n) => n === 6 && !day);
+    if (/overdue|late/.test(q))
+      items = items.filter((n) =>
+        live && !day ? live.alerts[n].priority === "stat" : n === 6 && !day,
+      );
     answer = h(items.length + " open items") + items.map(task).join("");
   } else if (/staff|nurse|team/.test(q)) return go("Team");
-  else if (/beds|occup|capacity/.test(q))
-    answer = h("2 beds available") + roomLink(23) + roomLink(24);
+  else if (/beds|occup|capacity/.test(q)) {
+    let open = rooms.filter(vacant);
+    answer =
+      h(open.length + (open.length === 1 ? " bed" : " beds") + " available") +
+      open.map(roomLink).join("");
+  }
   else
     answer =
       h("I can’t verify that from this demo.") +
@@ -1097,7 +1399,7 @@ function toggleDay() {
   moved = -1;
   decline = false;
   day = !day;
-  shift = day ? 670 : 1240;
+  shift = day ? 670 : live ? live.shift : 1240;
   go("Floor");
 }
 const personas = [
@@ -1143,8 +1445,22 @@ const personas = [
       ["Pending discharges", () => (day ? discharges.length : 1)],
     ],
     "Ops Admin": [
-      ["Census / capacity", "22 / 24"],
-      ["Beds ready now", () => (day ? discharges.filter((d) => d[1] === "Ready").length : 2)],
+      [
+        "Census / capacity",
+        () =>
+          live
+            ? Object.keys(live.patients).length + " / " + Object.keys(live.beds).length
+            : "22 / 24",
+      ],
+      [
+        "Beds ready now",
+        () =>
+          day
+            ? discharges.filter((d) => d[1] === "Ready").length
+            : live
+              ? rooms.filter((n) => vacant(n) && bedState(n) === "Ready").length
+              : 2,
+      ],
       ["ED boarders", "3"],
       ["Avg. discharge time", "1:40 PM"],
       ["Transfers pending", "1"],
@@ -1414,7 +1730,11 @@ function render() {
           "<h1>5 West / " +
           (room ? roomName(room) : "Med–Surg") +
           "</h1>" +
-          tag(panel === "draft" ? "Preview" : '<i class="dot"></i> Demo'),
+          tag(
+            panel === "draft"
+              ? "Preview"
+              : '<i class="dot"></i> ' + (live && !day ? "Shift data" : "Demo"),
+          ),
       ) +
       (room || panel === "draft"
         ? ""
@@ -1443,4 +1763,15 @@ function render() {
       "</aside></div>";
   lucide.createIcons();
 }
-render();
+// Show the real shift when it's reachable; otherwise (or after 3 s) keep the built-in sample so the demo never breaks.
+Promise.race([loadShift(), new Promise((r) => setTimeout(r, 3000, null))])
+  .then((l) => {
+    if (!l) return;
+    live = l;
+    names = l.names;
+    stations = l.stations;
+    pts = l.pts;
+    shift = l.shift;
+  })
+  .catch(() => {})
+  .finally(render);
