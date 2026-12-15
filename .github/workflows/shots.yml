@@ -2,12 +2,13 @@
 #   a PR's preview -> shots/pr-<n>/   staging -> shots/staging/   production (main) -> shots/production/
 # Stored on the factory-data branch; the control room shows them on review cards, and next to staging
 # for before/after. PRs also get a comment with the pictures.
-# Vercel sends GitHub a "vercel.deployment.success" event after each deploy, which triggers this (only once this
-# file is on main). The control-room project is skipped. Run it by hand from Actions → Screenshots too.
+# Triggered by Vercel's commit status ("Vercel – rensora.labs-app" turning green) and, where Vercel sends them, its
+# "vercel.deployment.success" events. The control-room project is skipped. Run it by hand from Actions → Screenshots too.
 # Private previews: turn off Vercel Deployment Protection for the app project, or add the secret
 # VERCEL_AUTOMATION_BYPASS_SECRET (Vercel → Settings → Deployment Protection → Protection Bypass for Automation).
 name: Screenshots
 on:
+  status:
   repository_dispatch:
     types: [vercel.deployment.success]
   workflow_dispatch:
@@ -21,15 +22,18 @@ permissions:
   deployments: read
 
 concurrency:
-  group: shots-${{ github.event.client_payload.git.sha || inputs.sha }}
+  group: shots-${{ github.event.client_payload.git.sha || github.event.sha || inputs.sha }}
   cancel-in-progress: true
 
 jobs:
   shoot:
     if: >-
-      github.event_name == 'workflow_dispatch' || (
-      !contains(github.event.client_payload.project.name, 'control') &&
-      !contains(github.event.client_payload.project.name, 'developer'))
+      github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'status' && github.event.state == 'success' && startsWith(github.event.context, 'Vercel') &&
+       !contains(github.event.context, 'control') && !contains(github.event.context, 'developer')) ||
+      (github.event_name == 'repository_dispatch' &&
+       !contains(github.event.client_payload.project.name, 'control') &&
+       !contains(github.event.client_payload.project.name, 'developer'))
     runs-on: ubuntu-latest
     steps:
       # Our own scripts from the default branch; the deployed site is only visited in a browser, never run here.
@@ -43,7 +47,8 @@ jobs:
         id: key
         env:
           GH_TOKEN: ${{ github.token }}
-          SHA: ${{ github.event.client_payload.git.sha || inputs.sha }}
+          URL: ${{ github.event.client_payload.url || inputs.url }}
+          SHA: ${{ github.event.client_payload.git.sha || github.event.sha || inputs.sha }}
         run: |
           KEY=""; PR=""
           for b in staging main; do
@@ -54,7 +59,18 @@ jobs:
             PR=$(gh api "repos/$GITHUB_REPOSITORY/commits/$SHA/pulls" --jq '[.[] | select(.state=="open")][0].number // empty' 2>/dev/null || true)
             [ -n "$PR" ] && KEY="pr-$PR"
           fi
-          echo "key=$KEY" >> "$GITHUB_OUTPUT"; echo "pr=$PR" >> "$GITHUB_OUTPUT"
+          # A commit status carries no site address: use the branch's Vercel address (factory/components.json → sites)
+          # for staging/production, and the link in Vercel's comment on the PR.
+          if [ -z "$URL" ] && [ -n "$KEY" ]; then
+            if [ -n "$PR" ]; then
+              URL=$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments?per_page=100" --jq '[.[] | select(.user.login=="vercel[bot]")][-1].body // ""' \
+                | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const m=/\[vc\]: #[^:\s]*:([A-Za-z0-9+\/=]+)/.exec(s);if(!m)return;const j=JSON.parse(Buffer.from(m[1],"base64"));const p=(j.projects||[]).find(x=>!/control|developer/i.test(x.name||"")&&x.previewUrl);if(p)console.log(p.previewUrl)})')
+            else
+              URL=$(node -p "require('./factory/components.json').sites['${KEY}Vercel'] || ''")
+            fi
+          fi
+          [ -n "$URL" ] || { echo "no address for $KEY yet"; KEY=""; }
+          echo "key=$KEY" >> "$GITHUB_OUTPUT"; echo "pr=$PR" >> "$GITHUB_OUTPUT"; echo "url=$URL" >> "$GITHUB_OUTPUT"
           echo "deploy of $SHA -> ${KEY:-nothing to shoot}"
       - name: Install a browser
         if: steps.key.outputs.key != ''
@@ -65,8 +81,8 @@ jobs:
         id: shoot
         if: steps.key.outputs.key != ''
         env:
-          URL: ${{ github.event.client_payload.url || inputs.url }}
-          SHA: ${{ github.event.client_payload.git.sha || inputs.sha }}
+          URL: ${{ steps.key.outputs.url }}
+          SHA: ${{ github.event.client_payload.git.sha || github.event.sha || inputs.sha }}
           KEY: ${{ steps.key.outputs.key }}
           VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
         run: |
@@ -104,8 +120,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           PR: ${{ steps.key.outputs.pr }}
           KEY: ${{ steps.key.outputs.key }}
-          SHA: ${{ github.event.client_payload.git.sha || inputs.sha }}
-          URL: ${{ github.event.client_payload.url || inputs.url }}
+          SHA: ${{ github.event.client_payload.git.sha || github.event.sha || inputs.sha }}
+          URL: ${{ steps.key.outputs.url }}
         run: |
           case "$URL" in http*) ;; *) URL="https://$URL" ;; esac
           export RAW="https://raw.githubusercontent.com/$GITHUB_REPOSITORY/factory-data/shots"
