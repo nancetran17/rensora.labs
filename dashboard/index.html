@@ -127,7 +127,14 @@
   .tarrow { display: grid; place-items: center; color: var(--text-secondary); font-size: 18px; }
   .st.staging::before { color: var(--series-1); } .st.live::before { content: "✓"; color: var(--good); }
   /* work desk: review queue + departments */
-  .toast { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); background: var(--surface-3); border: 1px solid var(--border); border-radius: 8px; padding: 9px 14px; font-size: 13px; display: none; z-index: 20; max-width: 90vw; }
+  /* a popover sits in the top layer, so messages show even over an open ticket drawer */
+  .toast { position: fixed; inset: auto auto 18px 50%; margin: 0; transform: translateX(-50%); background: var(--surface-3); color: var(--text-primary); border: 1px solid var(--border); border-radius: 8px; padding: 9px 14px; font-size: 13px; display: none; z-index: 20; max-width: min(720px, 90vw); box-shadow: 0 6px 24px rgba(0,0,0,.5); }
+  .toast:popover-open { display: block; }
+  .rstatus { font-size: 12.5px; border-radius: 6px; padding: 6px 9px; }
+  .rstatus.busy { background: #10283f; }
+  .rstatus.ok { background: #12351b; }
+  .rstatus.bad { background: #3b1717; }
+  button.armed { background: #6b5212; border-color: #d28e05; }
   .conn { font-size: 12px; color: var(--text-secondary); display: inline-flex; align-items: center; gap: 6px; }
   .conn .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--text-secondary); }
   .conn.live .dot { background: var(--good); }
@@ -393,7 +400,7 @@
 </dialog>
 
 <dialog id="d-dialog" class="drawer" aria-labelledby="d-title"></dialog>
-<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<div class="toast" id="toast" role="status" aria-live="polite" popover="manual"></div>
 
 <script>
 /*__TICKET_LIB__*/
@@ -642,8 +649,19 @@ let lastSync = null;
 
 function toast(msg, ms = 4500) {
   const el = document.getElementById('toast');
-  el.textContent = msg; el.style.display = 'block';
-  clearTimeout(toast.t); toast.t = setTimeout(() => (el.style.display = 'none'), ms);
+  el.textContent = msg;
+  if (el.showPopover) { try { el.hidePopover(); } catch {} el.showPopover(); } else el.style.display = 'block';
+  clearTimeout(toast.t); toast.t = setTimeout(() => { if (el.hidePopover) { try { el.hidePopover(); } catch {} } else el.style.display = 'none'; }, ms);
+}
+// A status line on the card itself, so the result of a click is right where you clicked (and stays).
+const cardLines = new Map();
+function cardStatus(prNumber, kind, html) {
+  cardLines.set(+prNumber, { kind, html });
+  document.querySelectorAll(`.rcard[data-pr="${prNumber}"]`).forEach((card) => {
+    let el = card.querySelector('.rstatus');
+    if (!el) { el = document.createElement('div'); card.querySelector('.ractions').before(el); }
+    el.className = `rstatus ${kind}`; el.innerHTML = html;
+  });
 }
 async function api(path, { method = 'GET', body } = {}) {
   const headers = { Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' };
@@ -916,6 +934,7 @@ function reviewCard(p, { inDrawer = false } = {}) {
     <div class="rwhat"><b>What changed:</b> ${esc(whatChanged(p))}</div>
     ${rest(p) ? `<div class="rnote">${esc(rest(p))}</div>` : ''}
     ${inDrawer || DATA.sample ? '' : `<div class="thumbs">${SCREENS.map((s) => `<button data-act="see" data-pr="${p.number}" data-mode="shots" title="${esc(s.label || s.name)}"><img loading="lazy" alt="${esc(s.label || s.name)} after this change" src="${shotSrc(`pr-${p.number}`, s.name, p.head?.sha)}" onerror="this.parentNode.remove()"></button>`).join('')}</div>`}
+    ${cardLines.has(p.number) ? `<div class="rstatus ${cardLines.get(p.number).kind}">${cardLines.get(p.number).html}</div>` : ''}
     <div class="ractions">
       ${inDrawer ? '' : `<button class="primary" data-act="see" data-pr="${p.number}">See it</button>`}
       ${pv ? `<a class="btn" href="${esc(pv)}" target="_blank" rel="noopener">Preview ↗</a>` : ''}
@@ -1075,28 +1094,41 @@ const armed = new Map();
 function confirmTwice(btn, label) {
   const k = btn.dataset.act + btn.dataset.pr;
   if (armed.get(k) > Date.now()) { armed.delete(k); return true; }
-  armed.set(k, Date.now() + 4000);
-  const old = btn.textContent; btn.textContent = label;
-  setTimeout(() => { if (btn.isConnected) btn.textContent = old; }, 4000);
+  armed.set(k, Date.now() + 6000);
+  const old = btn.textContent; btn.textContent = label; btn.classList.add('armed');
+  setTimeout(() => { if (btn.isConnected) { btn.textContent = old; btn.classList.remove('armed'); } }, 6000);
   return false;
 }
 async function approve(btn) {
   const p = PULLS.find((x) => x.number === +btn.dataset.pr);
-  if (!p || needKey(null, 'to approve')) return;
-  if (!confirmTwice(btn, 'Click again to merge')) return;
-  btn.disabled = true;
+  if (!p) { toast(`PR #${btn.dataset.pr} isn't in the queue any more. Refreshing.`); refresh(); return; }
+  if (needKey(null, 'to approve')) return;
+  const where = p.base?.ref === 'staging' ? 'staging' : p.base?.ref || 'main';
+  if (!confirmTwice(btn, `Click again to merge into ${where}`)) return;
+  btn.disabled = true; btn.classList.remove('armed'); btn.textContent = 'Merging…';
+  cardStatus(p.number, 'busy', `Merging PR #${p.number} into ${esc(where)}…`);
   try {
     await api(repoApi(`/pulls/${p.number}/merge`), { method: 'PUT', body: { merge_method: 'squash', commit_title: `${p.title} (#${p.number})` } });
-    p.state = 'closed';
     const t = pullTicket(p);
-    const staged = p.base?.ref === 'staging';
+    const staged = where === 'staging';
+    cardStatus(p.number, 'ok', staged ? `✓ Merged. It's on staging in about a minute. Find it under the <b>Staging &amp; production</b> tab.` : '✓ Merged. It goes live on the next build.');
+    btn.textContent = '✓ Approved';
+    toast(staged ? `Approved #${p.number}. On staging in about a minute; publish when you're happy.` : `Approved #${p.number}. It goes live on the next build.`, 7000);
+    p.state = 'closed'; p.merged_at = new Date().toISOString();
     if (t && staged) t.labels = [...(t.labels || []), { name: 'on-staging' }];
     else if (t) { t.state = 'closed'; t.state_reason = 'completed'; }
-    toast(staged ? `Approved. #${p.number} is on staging in a few minutes. Publish when you're happy.` : `Approved. #${p.number} is merged and goes live on the next build (a few minutes).`);
-    MERGED = [{ ...p, merged_at: new Date().toISOString() }, ...MERGED];
-    renderWork(); if (drawer.open && t) openDrawer(t.number); else if (drawer.open) drawer.close();
-    setTimeout(refresh, 5000);
-  } catch (e) { btn.disabled = false; toast(/\b(405|409)\b/.test(e.message) ? `${e.message}. If checks are still running, try again in a minute.` : `${e.message}.`, 9000); }
+    MERGED = [{ ...p }, ...MERGED];
+    setTimeout(() => { renderWork(); if (drawer.open && t && openTicket === t.number) openDrawer(t.number); else if (drawer.open && !t) drawer.close(); }, 2500);
+    setTimeout(refresh, 6000);
+  } catch (e) {
+    btn.disabled = false; btn.textContent = p.base?.ref === 'staging' ? 'Approve → staging' : 'Approve & go live';
+    const conflict = /not mergeable|conflict/i.test(e.message);
+    const why = conflict
+      ? `It clashes with something already merged into ${esc(where)} (two changes edited the same lines). Send it back with “update this to the latest staging” and the agent will redo it, or ${link(p.html_url, 'fix it on GitHub')}.`
+      : /\b(405|409)\b/.test(e.message) ? `${esc(e.message)}. If checks are still running, try again in a minute.` : esc(e.message);
+    cardStatus(p.number, 'bad', `✕ Not merged. ${why}`);
+    toast(`Not merged: ${e.message}`, 9000);
+  }
 }
 async function discard(btn) {
   const p = PULLS.find((x) => x.number === +btn.dataset.pr);
@@ -1220,7 +1252,7 @@ function renderRelease() {
     <div class="tiers">
       <div class="tier"><div class="sub">1 · Review queue</div><div class="big">${reviewQueue().length}</div><div class="sub">waiting for you</div></div>
       <div class="tarrow" aria-hidden="true">→</div>
-      <div class="tier"><div class="sub">2 · Staging ${site('staging', 'open')}</div><div class="big">${onStaging.length}</div><div class="sub">approved ticket${onStaging.length === 1 ? '' : 's'}${r ? ` · ${r.ahead} change${r.ahead === 1 ? '' : 's'} not published` : ''}</div></div>
+      <div class="tier"><div class="sub">2 · Staging ${site('staging', 'open')}</div><div class="big">${onStaging.length}</div><div class="sub">approved ticket${onStaging.length === 1 ? '' : 's'}${r && Number.isFinite(r.ahead) ? ` · ${r.ahead} change${r.ahead === 1 ? '' : 's'} not published` : ''}</div></div>
       <div class="tarrow" aria-hidden="true">→</div>
       <div class="tier prod"><div class="sub">3 · Production ${site('production', 'rensoralabs.com')}</div><div class="big">${live.length ? '✓' : '–'}</div><div class="sub">${live.length ? `latest: ${live.map((t) => esc(cleanTitle(t.title)).slice(0, 40)).join(' · ')}` : 'what customers see'}</div></div>
       <div class="tier act">

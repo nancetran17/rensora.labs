@@ -64,7 +64,8 @@
     "production": "https://rensoralabs.com",
     "staging": "https://staging.rensoralabs.com",
     "control": "https://control.rensoralabs.com",
-    "stagingVercel": "https://rensoralabs-app-git-staging-nance-trans-projects.vercel.app"
+    "stagingVercel": "https://rensoralabs-app-git-staging-nance-trans-projects.vercel.app",
+    "productionVercel": "https://rensoralabs-app-git-main-nance-trans-projects.vercel.app"
   },
   "screens": [
     {
