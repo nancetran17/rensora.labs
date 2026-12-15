@@ -9,6 +9,8 @@
     "alias": { "type": "string" },
     "role": { "enum": ["charge", "bedside", "tech"] },
     "station": { "enum": ["A", "B", "C"] },
-    "assignedBedIds": { "type": "array", "items": { "type": "string" } }
+    "assignedBedIds": { "type": "array", "items": { "type": "string" } },
+    "status": { "enum": ["on_duty", "absent"], "description": "absent = called out sick; their beds need a new nurse. Missing = on_duty" },
+    "float": { "type": "boolean", "description": "true for a float nurse brought in mid-shift" }
   }
 }
