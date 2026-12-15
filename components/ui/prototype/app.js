@@ -291,6 +291,16 @@ function go(v) {
   }
   render();
 }
+// Live room camera tile (simulated feed: the room render, graded and slowly drifting like video)
+function roomCam(n) {
+  let sec = String(new Date().getSeconds()).padStart(2, "0"),
+    t = clock(viewT()).replace(/ ?([AP]M)/, ":" + sec + " $1");
+  return (
+    '<figure class="roomcam' + (tv == null ? "" : " replay") + '"><div class="feed" style="animation-delay:-' + ((Date.now() / 1000) % 36).toFixed(2) + 's"></div><i class="scan"></i>' +
+    '<figcaption><span><b class="rec" style="animation-delay:-' + ((Date.now() / 1000) % 1.4).toFixed(2) + 's"></b>CAM ' + num(n) + (tv == null ? " · LIVE" : " · REPLAY") + "</span><span>" + t + "</span></figcaption>" +
+    '<i class="cb tl"></i><i class="cb tr"></i><i class="cb bl"></i><i class="cb br"></i></figure>'
+  );
+}
 function view(a, n = 0) {
   question = "";
   hits = [];
@@ -533,11 +543,11 @@ function floor() {
       .join("");
   if (!live && !day && !done)
     html +=
-      spot(16, 82, "red") +
-      pin(16, 82, "06 · 45m overdue", "view('room',6)", "hot");
+      spot(...coords(6), "red") +
+      pin(...coords(6), "06 · 45m overdue", "view('room',6)", "hot");
   if (!live && !day && !booked)
     html +=
-      spot(81, 44) + pin(81, 44, "09 · Transport", "view('room',9)", "warm");
+      spot(...coords(9)) + pin(...coords(9), "09 · Transport", "view('room',9)", "warm");
   if (day)
     html += discharges
       .map(([n, t]) =>
@@ -923,6 +933,7 @@ function sidebar() {
   if (room)
     return (
       back(roomName(room)) +
+      roomCam(room) +
       tag("Station " + station(room)) +
       (vacant(room)
         ? h("Vacant · " + bedState(room))

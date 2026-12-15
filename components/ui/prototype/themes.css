@@ -344,3 +344,19 @@ body[data-theme] .floorview .zones { pointer-events: auto; }
 body[data-theme]:not(.night) .spot.zA { background: color-mix(in srgb, var(--zA) 24%, transparent); }
 body[data-theme]:not(.night) .spot.zB { background: color-mix(in srgb, var(--zB) 24%, transparent); }
 body[data-theme]:not(.night) .spot.zC { background: color-mix(in srgb, var(--zC) 24%, transparent); }
+
+/* Room camera tile: opens with the room, feels like a live feed */
+.roomcam { position: relative; margin: 0 0 var(--s4); aspect-ratio: 16/10; border-radius: 10px; overflow: hidden; background: #0d1018; }
+.roomcam .feed { position: absolute; inset: -6%; background: url(room.png) 46% 52%/135% no-repeat; filter: grayscale(.35) contrast(1.08) brightness(.92) sepia(.08); animation: camdrift 18s ease-in-out infinite alternate; }
+body.night .roomcam .feed { filter: grayscale(.6) contrast(1.15) brightness(.7) hue-rotate(185deg) saturate(.5); }
+.roomcam .scan { position: absolute; inset: 0; pointer-events: none; background: repeating-linear-gradient(0deg, #0000 0 2px, #00000014 2px 3px), radial-gradient(ellipse at center, #0000 55%, #0006 100%); mix-blend-mode: multiply; animation: camflicker 4s steps(2) infinite; }
+.roomcam figcaption { position: absolute; left: 12px; right: 12px; top: 10px; display: flex; justify-content: space-between; font: 500 11px/1 var(--font, inherit); letter-spacing: .12em; color: #f4f1ea; text-shadow: 0 1px 2px #0008; font-variant-numeric: tabular-nums; }
+.roomcam .rec { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--alert); margin-right: 7px; vertical-align: 0; animation: recblink 1.4s steps(1) infinite; }
+.roomcam.replay .rec { background: #f4f1ea; animation: none; }
+.roomcam .cb { position: absolute; width: 14px; height: 14px; border: 1.5px solid #f4f1eacc; pointer-events: none; }
+.roomcam .cb.tl { left: 8px; top: 30px; border-right: 0; border-bottom: 0; } .roomcam .cb.tr { right: 8px; top: 30px; border-left: 0; border-bottom: 0; }
+.roomcam .cb.bl { left: 8px; bottom: 8px; border-right: 0; border-top: 0; } .roomcam .cb.br { right: 8px; bottom: 8px; border-left: 0; border-top: 0; }
+@keyframes camdrift { from { transform: translate(0, 0) scale(1); } to { transform: translate(-2.5%, 1.5%) scale(1.04); } }
+@keyframes camflicker { 50% { opacity: .85; } }
+@keyframes recblink { 50% { opacity: .2; } }
+@media (prefers-reduced-motion: reduce) { .roomcam .feed, .roomcam .scan, .roomcam .rec { animation: none; } }
