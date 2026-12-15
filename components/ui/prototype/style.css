@@ -884,3 +884,134 @@ button.avatar {
     font-size: 15px;
   }
 }
+/* To-Do view */
+.sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+}
+.todos {
+  max-width: 680px;
+  margin: 0 auto;
+  padding: 28px 20px 60px;
+}
+.todos > .row p {
+  color: var(--m);
+  margin: 10px 0;
+}
+.todos .add {
+  padding: 7px 11px;
+}
+.todos .todo-add {
+  width: 100%;
+  max-width: none;
+  margin: 4px 0 12px;
+  padding: 6px 6px 6px 14px;
+  border-radius: 10px;
+  box-shadow: none;
+}
+.todo-add input[name="text"] {
+  flex: 1;
+}
+.todo-add input[name="due"] {
+  width: auto;
+  color: var(--m);
+}
+.todos .todo-add button {
+  width: auto;
+  height: auto;
+  padding: 8px 14px;
+  border-radius: 8px;
+}
+.todo-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.todo {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 4px;
+  border-bottom: 1px solid var(--l);
+  transition: opacity 0.2s;
+}
+.todo label {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  cursor: pointer;
+}
+.todo input {
+  width: 20px;
+  height: 20px;
+  flex: none;
+  accent-color: var(--g);
+  cursor: pointer;
+}
+.todo label span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.todo small {
+  display: block;
+  color: var(--m);
+  font-size: 12px;
+}
+.todo .src {
+  color: var(--m);
+  display: flex;
+}
+.todo .src svg {
+  width: 16px;
+  height: 16px;
+}
+.todo time {
+  color: var(--m);
+  font-size: 13px;
+  min-width: 70px;
+  text-align: right;
+  white-space: nowrap;
+}
+.todo.late time {
+  color: var(--r);
+  font-weight: 600;
+}
+.todo.done {
+  opacity: 0.55;
+}
+.todo-list .empty {
+  padding: 16px 4px;
+  color: var(--m);
+}
+.todo-done {
+  margin-top: 18px;
+}
+.todo-done summary {
+  color: var(--m);
+  font-weight: 550;
+  list-style: none;
+}
+.todo-done summary::-webkit-details-marker {
+  display: none;
+}
+.todo-done[open] summary svg {
+  rotate: 180deg;
+}
+@media (max-width: 820px) {
+  .todos {
+    padding: 20px 14px 50px;
+  }
+  .todo label span {
+    white-space: normal;
+  }
+  .todo time {
+    min-width: 0;
+    font-size: 12px;
+  }
+}

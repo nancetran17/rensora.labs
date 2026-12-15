@@ -1372,12 +1372,13 @@ function render() {
     '<div class="brand"><span class="logo">' +
     icon("activity") +
     "</span>Rensora Labs</div><nav>" +
-    ["Floor", "Predict", "Simulate", "Team", "Handoff"]
+    ["Floor", "To-Do", "Predict", "Simulate", "Team", "Handoff"]
       .map((v, i) =>
         b(
           icon(
             [
               "layers",
+              "list-todo",
               "chart-no-axes-combined",
               "git-fork",
               "users",
@@ -1406,7 +1407,9 @@ function render() {
         (profile ? profile.persona.split(" ").map((w) => w[0]).join("") : "NK") +
         "</button>",
     );
-  $("main").innerHTML = ["Simulate", "Predict"].includes(page)
+  $("main").innerHTML = page === "To-Do"
+    ? todoView()
+    : ["Simulate", "Predict"].includes(page)
     ? simulationUI()
     : '<div class="layout"><div class="canvas"><div class="tools">' +
       group(
@@ -1444,3 +1447,193 @@ function render() {
   lucide.createIcons();
 }
 render();
+// ---- To-Do view (ticket #43) ----
+// Tasks follow contract v1.1: kind "todo" (or floor tasks for this nurse), channel, status, dueT, evidence.
+// The pipeline can hand tasks in via window.rensoraTasks; until it does, a synthetic sample keeps the view full.
+const todoIcons = {
+    self: ["sticky-note", "Note to self"],
+    email: ["mail", "Email"],
+    text: ["message-square", "Text"],
+    chat: ["message-circle", "Chat"],
+    voice: ["mic", "Voice"],
+    video: ["video", "Video"],
+    ehr: ["database", "EHR"],
+    floor: ["layers", "Floor"],
+  },
+  todoStart = () => (day ? 420 : 1140),
+  todoNow = () => (shift - todoStart() + 1440) % 1440;
+let todoNurse = 0,
+  todoAdding = false,
+  todoOpenDone = false,
+  todoSeq = 0,
+  todoList = null;
+function todoSample() {
+  let out = [],
+    add = (i, channel, reason, dueT, extra = {}) =>
+      out.push({
+        id: "todo-" + i + "-" + out.length,
+        t: 0,
+        kind: channel === "floor" ? "other" : "todo",
+        priority: "routine",
+        bedId: null,
+        patientId: null,
+        assigneeId: "n" + i,
+        reason,
+        source: channel === "floor" ? "agent" : "human",
+        status: "approved",
+        dueT,
+        channel,
+        evidence: null,
+        ...extra,
+      });
+  names.forEach((_, i) => {
+    let mine = rooms.filter((n) => owner(n) === i),
+      [r1, r2, r3] = mine;
+    add(i, "ehr", "Reassess pain in " + roomName(r1), 40);
+    add(i, "floor", "Answer call light in " + roomName(r2 || r1), 15);
+    add(i, "voice", "Recheck vitals in " + roomName(r3 || r1), 90, {
+      status: "done",
+      evidence: { how: "voice capture", t: 85 },
+    });
+    add(i, "text", "Call pharmacy about " + roomName(r1) + " IV antibiotic", 120);
+    add(i, "email", "Finish skills checklist before the next shift", 690);
+    add(i, "chat", "Swap break time with " + names[(i + 1) % names.length], 300);
+    add(i, "video", "Join family call for " + roomName(r2 || r1), 210);
+    add(i, "self", "Restock gloves in the med room", 60, {
+      status: "done",
+      evidence: { how: "by hand", t: 55 },
+    });
+    if (i === 0)
+      add(i, "floor", "Overdue reassessment in Room 06", 0, { priority: "urgent" });
+  });
+  return out;
+}
+function todoTasks() {
+  if (!todoList) {
+    let fed = (window.rensoraTasks || []).filter(
+      (t) => t.kind === "todo" || t.channel,
+    );
+    todoList = fed.length ? fed.map((t) => ({ ...t })) : todoSample();
+  }
+  let id = "n" + todoNurse;
+  return todoList.filter((t) => t.assigneeId === id && t.status !== "declined");
+}
+function todoEvidence(t) {
+  let e = t.evidence;
+  if (!e) return "Done";
+  if (typeof e === "string") return esc(e);
+  let at = e.t == null ? "" : " " + clock(todoStart() + e.t);
+  return e.how === "by hand"
+    ? "Checked by hand" + at
+    : "Auto-checked: " + esc(e.how || "") + at;
+}
+function todoRow(t) {
+  let doneNow = t.status === "done",
+    [ic, label] = todoIcons[t.channel] || todoIcons.floor,
+    late = !doneNow && t.dueT != null && t.dueT < todoNow();
+  return (
+    '<li class="todo' +
+    (doneNow ? " done" : "") +
+    (late ? " late" : "") +
+    '" data-task-id="' +
+    esc(t.id) +
+    '"><label><input type="checkbox"' +
+    (doneNow ? " checked" : "") +
+    " onchange=\"todoToggle('" +
+    esc(t.id) +
+    "')\" /><span>" +
+    esc(t.reason) +
+    (doneNow ? "<small>" + todoEvidence(t) + "</small>" : "") +
+    '</span></label><span class="src" title="' +
+    label +
+    '" aria-label="From: ' +
+    label +
+    '">' +
+    icon(ic) +
+    "</span><time>" +
+    (t.dueT == null ? "" : (late ? "Late · " : "") + clock(todoStart() + t.dueT)) +
+    "</time></li>"
+  );
+}
+function todoToggle(id) {
+  let t = todoList.find((x) => x.id === id);
+  if (!t) return;
+  if (t.status === "done") {
+    t.status = "approved";
+    t.evidence = null;
+    toast("Moved back to your list");
+  } else {
+    t.status = "done";
+    t.evidence = { how: "by hand", t: todoNow() };
+    toast("Marked done");
+  }
+  render();
+}
+function todoAdd(e) {
+  e.preventDefault();
+  let f = e.target,
+    text = f.text.value.trim();
+  if (!text) return;
+  let [hh, mm] = (f.due.value || "").split(":").map(Number),
+    dueT = isNaN(hh) ? null : (hh * 60 + mm - todoStart() + 1440) % 1440;
+  todoList.push({
+    id: "todo-self-" + ++todoSeq,
+    t: todoNow(),
+    kind: "todo",
+    priority: "routine",
+    bedId: null,
+    patientId: null,
+    assigneeId: "n" + todoNurse,
+    reason: text,
+    source: "human",
+    status: "approved",
+    dueT,
+    channel: "self",
+    evidence: null,
+  });
+  todoAdding = false;
+  toast("Added to your list");
+  render();
+}
+function todoView() {
+  let all = todoTasks(),
+    due = (t) => (t.dueT == null ? Infinity : t.dueT),
+    open = all.filter((t) => t.status !== "done").sort((a, b) => due(a) - due(b)),
+    closed = all.filter((t) => t.status === "done").sort((a, b) => due(a) - due(b)),
+    soon = (todoNow() + 60) % 1440,
+    hm = (m) => num(Math.floor(((todoStart() + m) % 1440) / 60)) + ":" + num((todoStart() + m) % 60);
+  return (
+    '<section class="todos" aria-labelledby="todo-title"><div class="row"><h1 id="todo-title">To-Do</h1>' +
+    '<label class="group"><span class="sr">Nurse</span><select aria-label="Nurse" onchange="todoNurse=+this.value;todoAdding=false;render()">' +
+    names
+      .map(
+        (n, i) =>
+          '<option value="' + i + '"' + (i === todoNurse ? " selected" : "") + ">" + n + "</option>",
+      )
+      .join("") +
+    "</select></label></div>" +
+    '<div class="row"><p>' +
+    open.length +
+    " to do · due soonest first</p>" +
+    b(icon("plus") + "Add", "todoAdding=!todoAdding;render()", "add") +
+    "</div>" +
+    (todoAdding
+      ? '<form class="todo-add" onsubmit="todoAdd(event)"><input name="text" aria-label="New note-to-self" placeholder="Note to self…" required autofocus />' +
+        '<input name="due" type="time" aria-label="Due time" value="' +
+        hm(soon) +
+        '" /><button>Add</button></form>'
+      : "") +
+    '<ul class="todo-list" aria-live="polite">' +
+    (open.length ? open.map(todoRow).join("") : '<li class="empty">All done. Nice work.</li>') +
+    "</ul>" +
+    '<details class="todo-done"' +
+    (todoOpenDone ? " open" : "") +
+    ' ontoggle="todoOpenDone=this.open"><summary>' +
+    icon("chevron-down") +
+    "Done (" +
+    closed.length +
+    ")</summary><ul class=\"todo-list\">" +
+    closed.map(todoRow).join("") +
+    "</ul></details></section>"
+  );
+}
