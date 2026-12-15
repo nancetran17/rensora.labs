@@ -224,6 +224,7 @@ async function loadShift() {
 let page = "Floor",
   panel = "",
   layer = "All areas",
+  zone = "",
   room = 0,
   nurse = 0,
   zoom = 1,
@@ -278,6 +279,7 @@ function go(v) {
   hits = [];
   tv = null;
   layer = "All areas";
+  zone = "";
   if (v === "Predict") {
     mode = "ed";
     minute = 1380;
@@ -373,21 +375,22 @@ function spot(x, y, c = "") {
     '<div class="spot ' + c + '" style="--x:' + x + "%;--y:" + y + '%"></div>'
   );
 }
+// Room slots on the illustrated floor, numbered left to right so each station is one block:
+// Station A = rooms 1-8 (west), B = 9-16 (middle), C = 17-24 (east).
+const SLOTS = [
+  ...Array.from({ length: 12 }, (_, i) => [8 + i * 6.1, 64 - i * 4.5]),
+  ...Array.from({ length: 10 }, (_, i) => [35 + i * 5.7, 79 - i * 4.3]),
+  [16, 82],
+  [81, 43],
+].sort((a, b) => a[0] - b[0] || b[1] - a[1]);
 function coords(n) {
-  if (n === 6) return [16, 82];
-  if (n === 9) return [81, 43];
-  let i = [
-    1, 2, 3, 4, 5, 7, 8, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23,
-    24,
-  ].indexOf(n);
-  return i < 12
-    ? [8 + i * 6.1, 64 - i * 4.5]
-    : [35 + (i - 12) * 5.7, 79 - (i - 12) * 4.3];
+  return SLOTS[n - 1] || SLOTS[0];
 }
 function map(content, r = false) {
   return (
     '<div class="map ' +
     (r ? "room" : "") +
+    (!r && !room && (layer !== "All areas" || zone) ? " lay" + (layer !== "All areas" ? " lay-" + layer.split(" ").pop().toLowerCase() : "") : "") +
     '" style="transform:' + mapTransform() + ";--iz:" + Math.max(1 / (zoom * turnFit()), 0.55) + ";--rz:" + rotZ + "deg" +
     '">' +
     content +
@@ -2220,14 +2223,17 @@ function render() {
           ["All areas", "Staff", "Equipment", "Needs Attention"]
             .map((v, i) =>
               b(
-                ["All", "Staff", "Equipment", "Attention"][i] +
+                '<i class="chip c' + i + '"></i>' + ["All", "Staff", "Equipment", "Attention"][i] +
                   (i === 3 && attentionList().length ? "<b>" + attentionList().length + "</b>" : ""),
                 "layer='" + v + "';panel='';page='Floor';render()",
                 v === layer ? "on" : "",
               ),
             )
             .join("") +
-          "</div>") +
+          "</div>" +
+          (onFloor() ? '<div class="zones">' +
+            ["", "A", "B", "C"].map((z) => '<button class="' + (z === zone ? "on" : "") + '" onclick="zone=\'' + z + '\';render()">' + (z ? '<i class="chip z' + z + '"></i>Station ' + z : "All rooms") + "</button>").join("") +
+            "</div>" : "")) +
       (onFloor() ? "" : pinned()) +
       "</div>" + (onFloor() && !room ? '<div class="srctop">' + feedStrip() + "</div>" : "") +
       '<div class="stage">' +
@@ -2262,7 +2268,7 @@ function centerFilters() {
   let mid = (a.getBoundingClientRect().right + z.getBoundingClientRect().left) / 2 - c.getBoundingClientRect().left;
   let tb = t.querySelector(".tabs");
   if (!tb) return;
-  t.style.width = "max-content"; t.style.translate = "0 0"; t.style.alignItems = "flex-start";
+  t.style.width = "max-content"; t.style.translate = "0 0"; t.style.alignItems = "center";
   t.style.left = mid - tb.offsetWidth / 2 - tb.offsetLeft + "px";
 }
 addEventListener("resize", centerFilters);
@@ -2719,6 +2725,7 @@ function gearList() {
 function picture() {
   let all = layer === "All areas",
     html = "";
+  if (zone) html += rooms.filter((n) => station(n) === zone).map((n) => spot(...coords(n), "zone z" + zone)).join("");
   // room state tint: needs attention (red/amber), being cleaned (blue), empty and ready (green)
   if (all || layer === "Needs Attention")
     for (let n of rooms) {

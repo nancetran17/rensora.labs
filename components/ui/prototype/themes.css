@@ -311,3 +311,36 @@ body[data-theme] .floorview .timeline .track i { width: 8px; height: 8px; top: 7
 body[data-theme] .floorview .timeline .track .now { width: 3px; height: 18px; top: 2px; border-radius: var(--r-full); background: var(--ink); }
 body[data-theme] .floorview .timeline .ticks { font-size: 13px; font-weight: 500; letter-spacing: .06em; color: var(--ink); }
 body[data-theme] .floorview .timeline .ticks .link { font-size: 13px; font-weight: 500; }
+
+/* Facility-0 style highlight: the floor goes quiet, only the filtered layer keeps color */
+body[data-theme] .tabs .chip { display: inline-block; width: 7px; height: 7px; border-radius: 1px; margin-right: 8px; vertical-align: 1px; background: var(--muted); }
+body[data-theme] .tabs .chip.c1 { background: var(--calm); }
+body[data-theme] .tabs .chip.c2 { background: var(--warn); }
+body[data-theme] .tabs .chip.c3 { background: var(--alert); }
+body[data-theme] .stage .map:not(.room) { background: none; }
+body[data-theme] .stage .map:not(.room)::before { content: ""; position: absolute; inset: 0; pointer-events: none; background: url(floor.png) center/100% no-repeat; transition: filter var(--slow) var(--ease), opacity var(--slow) var(--ease); }
+body[data-theme] .stage .map.lay::before { filter: grayscale(1) brightness(1.12) contrast(.8); opacity: .55; }
+body.night .stage .map.lay::before { filter: grayscale(1) brightness(.95) contrast(.85); opacity: .45; }
+body[data-theme] .map.lay-staff .who { border-color: var(--calm); }
+body[data-theme] .map.lay-staff .who i { background: var(--calm); width: 7px; height: 7px; }
+body[data-theme] .map.lay-equipment .gear { color: var(--warn); border-color: var(--warn); }
+body[data-theme] .map.lay-attention .pin { border-color: var(--alert); }
+
+/* Zone row: Facility-0 style area filter under the layer pills */
+body[data-theme] { --zA: #4f74a0; --zB: #4f8a6a; --zC: #a0683a; }
+body.night { --zA: #86a6d0; --zB: #84b898; --zC: #d29a6c; }
+body[data-theme] .floorview .zones { display: flex; gap: var(--s5); justify-content: center; }
+body[data-theme] .floorview .zones button { all: unset; cursor: pointer; font-size: 13px; letter-spacing: .06em; color: var(--muted); padding: 4px 8px; border: 1px solid transparent; border-radius: 4px; transition: color var(--fast, .15s), border-color var(--fast, .15s); }
+body[data-theme] .floorview .zones button:hover { color: var(--ink); }
+body[data-theme] .floorview .zones button.on { color: var(--ink); border-color: color-mix(in srgb, var(--ink) 35%, transparent); }
+body[data-theme] .floorview .zones .chip { display: inline-block; width: 7px; height: 7px; border-radius: 1px; margin-right: 8px; vertical-align: 1px; }
+body[data-theme] .chip.zA { background: var(--zA); } body[data-theme] .chip.zB { background: var(--zB); } body[data-theme] .chip.zC { background: var(--zC); }
+body[data-theme] .spot.zone { border-width: 1.5px; box-shadow: none; transition: opacity var(--slow) var(--ease); }
+body[data-theme] .spot.zA { background: color-mix(in srgb, var(--zA) 38%, transparent); border-color: var(--zA); }
+body[data-theme] .spot.zB { background: color-mix(in srgb, var(--zB) 38%, transparent); border-color: var(--zB); }
+body[data-theme] .spot.zC { background: color-mix(in srgb, var(--zC) 38%, transparent); border-color: var(--zC); }
+body[data-theme] .floorview .canvas > .tools { z-index: 9; }
+body[data-theme] .floorview .zones { pointer-events: auto; }
+body[data-theme]:not(.night) .spot.zA { background: color-mix(in srgb, var(--zA) 24%, transparent); }
+body[data-theme]:not(.night) .spot.zB { background: color-mix(in srgb, var(--zB) 24%, transparent); }
+body[data-theme]:not(.night) .spot.zC { background: color-mix(in srgb, var(--zC) 24%, transparent); }
